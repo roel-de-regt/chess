@@ -14,20 +14,26 @@ public class InteractiveBoardControl : StaticBoardControl
 {
     private Square? _selectedSquare;
     private List<Move>? _possibleMoves;
+
+    public event EventHandler<Move>? MoveRequested;
     
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        var point = e.GetPosition(this);
-
-        if (Dimensions.FindSquare(point, out var square))
+        if (Position is not null)
         {
-            if (FindMoveTarget(square, out var move))
-                FinishMove(move);
-            else
-                StartMove(square);
+            var point = e.GetPosition(this);
+
+            if (Dimensions.FindSquare(point, out var square))
+            {
+                if (FindMoveTarget(square, out var move))
+                    FinishMove(move);
+                else
+                    StartMove(square);
+            }
+
+            InvalidateVisual();
         }
 
-        InvalidateVisual();
         base.OnPointerPressed(e);
     }
 
@@ -39,30 +45,25 @@ public class InteractiveBoardControl : StaticBoardControl
         addHighlight(new Highlight(_selectedSquare.Value, HighlightType.Selected));
         foreach (var move in _possibleMoves ?? Enumerable.Empty<Move>())
         {
-            var piece = Game.Position.Board[move.To];
+            var piece = Position!.Board[move.To];
             addHighlight(new Highlight(move.To, piece.IsEmpty ? HighlightType.PossibleMove : HighlightType.PossibleCapture));
         }
     }
 
-    public override void Render(DrawingContext context)
-    {
-        base.Render(context);
-    }
-
     private void StartMove(Square from)
     {
-        var piece = Game.Position.Board[from];
-        if (piece.IsEmpty || piece.Side != Game.Position.SideToMove) return;
+        var piece = Position!.Board[from];
+        if (piece.IsEmpty || piece.Side != Position.SideToMove) return;
 
         _selectedSquare = from;
-        var moveGenerator = new MoveGenerator(Game.Position);
+        var moveGenerator = new MoveGenerator(Position);
         _possibleMoves = moveGenerator.GetPossibleValidMoves(from).ToList();
         RefreshHighlights();
     }
 
     private void FinishMove(Move move)
     {
-        base.Move(move);
+        MoveRequested?.Invoke(this, move);
         _selectedSquare = null;
         _possibleMoves = null;
         RefreshHighlights();

@@ -9,5 +9,6 @@
         Title="My Chess">
     <controls:InteractiveBoardControl
         HorizontalAlignment="Stretch"
-        VerticalAlignment="Stretch"/>
+        VerticalAlignment="Stretch"
+        Name="ChessBoard"/>
 </Window>
