@@ -1,40 +1,43 @@
-using System;
 using System.Globalization;
-using System.Linq;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Chess.Core;
 using Chess.Extensions;
+using chess.Rendering;
 
-namespace Chess.Painting;
+namespace Chess.Controls;
 
-internal class BoardPainter
+public sealed class BoardLayer : Control
 {
     private static readonly IBrush DarkBrush = Brushes.BurlyWood;
     private static readonly IBrush LightBrush = Brushes.BlanchedAlmond;
-    private readonly BoardDimensions _boardDimensions;
-    private readonly FormattedText[] _vertLabels;
-    private readonly FormattedText[] _horLabels;
-    private readonly double _horLabelMargin;
-    private readonly double _vertLabelMargin;
-    
-    public BoardPainter(BoardDimensions dimensions)
-    {
-        _boardDimensions = dimensions;
+    private BoardGeometry _boardGeometry = null!;
+    private FormattedText[] _vertLabels = null!;
+    private FormattedText[] _horLabels = null!;
+    private double _horLabelMargin;
+    private double _vertLabelMargin;
 
-        var squareBounds = dimensions.GetBounds(Square.A1);
+    public void SetGeometry(BoardGeometry geometry)
+    {
+        _boardGeometry = geometry;
+
+        var squareBounds = geometry.GetBounds(Square.A1);
         var fontSize = squareBounds.Height * 0.15;
         _horLabelMargin = fontSize / 2;
         _vertLabelMargin = fontSize / 4;
         _vertLabels = SetupLabels('1', fontSize, false);
         _horLabels = SetupLabels('a', fontSize, true);
+        
+        InvalidateVisual();
     }
-    
-    public void Render(DrawingContext context)
+
+    public override void Render(DrawingContext context)
     {
+        base.Render(context);
         foreach (var square in Square.All())
         {
-            var bounds = _boardDimensions.GetBounds(square);
+            var bounds = _boardGeometry.GetBounds(square);
             var brush = square.IsDark ? DarkBrush : LightBrush;
             context.DrawRectangle(brush, null, bounds);
         }
@@ -42,7 +45,7 @@ internal class BoardPainter
         foreach (var square in Square.AllInRank(0))
         {
             var formattedText = _horLabels[square.File];
-            var rect = _boardDimensions.GetBounds(square);
+            var rect = _boardGeometry.GetBounds(square);
             var x = rect.Left + _horLabelMargin;
             var y = rect.Bottom - formattedText.Height - _vertLabelMargin;
             context.DrawText(formattedText, new Point(x, y));
@@ -51,14 +54,14 @@ internal class BoardPainter
         foreach (var square in Square.AllInFile(7))
         {
             var formattedText = _vertLabels[square.Rank];
-            var rect = _boardDimensions.GetBounds(square);
+            var rect = _boardGeometry.GetBounds(square);
             var x = rect.Right - formattedText.Width - _horLabelMargin;
             var y = rect.Top + _vertLabelMargin;
             context.DrawText(formattedText, new Point(x, y));
         }
     }
-
-    private FormattedText[] SetupLabels(char label, double emSize, bool isDarkSquare)
+    
+    private static FormattedText[] SetupLabels(char label, double emSize, bool isDarkSquare)
     {
         var labels = new FormattedText[8];
         for (var i = 0; i < 8; i++)

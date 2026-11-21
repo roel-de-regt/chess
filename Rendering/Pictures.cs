@@ -3,7 +3,7 @@ using Avalonia.Platform;
 using SkiaSharp;
 using Svg.Skia;
 
-namespace Chess.Painting;
+namespace chess.Rendering;
 
 public static class Pictures
 {

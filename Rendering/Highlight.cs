@@ -1,7 +1,6 @@
-using System;
 using Chess.Core;
 
-namespace Chess.Painting;
+namespace chess.Rendering;
 
 public enum HighlightType
 {

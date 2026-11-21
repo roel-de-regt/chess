@@ -1,6 +1,6 @@
 using Chess.Core;
 
-namespace chess.Session;
+namespace chess.Core;
 
 public class GameSession
 {

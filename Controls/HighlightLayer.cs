@@ -1,28 +1,39 @@
+using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
-using Chess.Core;
+using chess.Rendering;
 
-namespace Chess.Painting;
+namespace Chess.Controls;
 
-public class HighlightPainter
+public sealed class HighlightLayer : Control
 {
     private static readonly IBrush SelectedBrush = new SolidColorBrush(Colors.DarkGreen, 0.5);
     private static readonly IBrush LastMoveBrush = new SolidColorBrush(Colors.LightGreen, 0.5);
     private static readonly IBrush CheckedBrush = new SolidColorBrush(Colors.Red);
-    private readonly BoardDimensions _dimensions;
-    
-    public HighlightPainter(BoardDimensions dimensions)
+    private BoardGeometry _geometry;
+    private readonly List<Highlight> _highlights = new(64);
+
+    public void SetGeometry(BoardGeometry geometry)
     {
-        _dimensions = dimensions;
+        _geometry = geometry;
+        InvalidateVisual();
     }
     
-    public void Render(DrawingContext context, IEnumerable<Highlight> highlights)
+    public void Show(IEnumerable<Highlight> highlights)
     {
-        foreach (var highlight in highlights)
+        _highlights.Clear();
+        _highlights.AddRange(highlights);
+        InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        foreach (var highlight in _highlights)
         {
-            var rect = _dimensions.GetBounds(highlight.Square);
+            var rect = _geometry.GetBounds(highlight.Square);
             switch (highlight.Type)
             {
                 case HighlightType.Selected:

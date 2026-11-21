@@ -11,7 +11,5 @@ public enum MoveType
     PromoteQueen,
     PromoteRook,
     PromoteBishop,
-    PromoteKnight,
-    Check,
-    CheckMate
+    PromoteKnight
 }

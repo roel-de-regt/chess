@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Chess.Core;
 using Chess.Extensions;
-using Chess.Painting;
+using chess.Rendering;
 
 namespace Chess.Controls;
 
@@ -19,20 +19,17 @@ public class InteractiveBoardControl : StaticBoardControl
     
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        if (Position is not null)
+        var point = e.GetPosition(this);
+
+        if (Geometry.FindSquare(point, out var square))
         {
-            var point = e.GetPosition(this);
-
-            if (Dimensions.FindSquare(point, out var square))
-            {
-                if (FindMoveTarget(square, out var move))
-                    FinishMove(move);
-                else
-                    StartMove(square);
-            }
-
-            InvalidateVisual();
+            if (FindMoveTarget(square, out var move))
+                FinishMove(move);
+            else
+                StartMove(square);
         }
+
+        InvalidateVisual();
 
         base.OnPointerPressed(e);
     }

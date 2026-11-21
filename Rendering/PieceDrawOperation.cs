@@ -5,7 +5,7 @@ using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using SkiaSharp;
 
-namespace Chess.Painting;
+namespace chess.Rendering;
 
 public class PieceDrawOperation(SKPicture picture, Rect bounds)
     : ICustomDrawOperation

@@ -1,21 +1,35 @@
 using System;
+using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Platform;
-using chess;
 using Chess.Core;
 using Chess.Extensions;
-using SkiaSharp;
-using Svg.Skia;
-using Position = Chess.Core.Position;
-using Square = Chess.Core.Square;
+using chess.Rendering;
 
-namespace Chess.Painting;
+namespace Chess.Controls;
 
-public class PositionPainter(BoardDimensions dimensions)
+public sealed class PositionLayer : Control
 {
-    public void Render(DrawingContext context, Board board)
+    private BoardGeometry _geometry = null!;
+    private Board? _board;
+
+    public void SetGeometry(BoardGeometry geometry)
     {
-        foreach (var (square, piece) in board.OccupiedSquares())
+        _geometry = geometry;
+        InvalidateVisual();
+    }
+
+    public void SetBoard(Board board)
+    {
+        _board = board;
+        InvalidateVisual();
+    }
+    
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        if (_board is null) return;
+        
+        foreach (var (square, piece) in _board.OccupiedSquares())
         {
             var picture = piece switch
             {
@@ -34,8 +48,9 @@ public class PositionPainter(BoardDimensions dimensions)
                 _ => throw new InvalidOperationException()
             };
 
-            var bounds = dimensions.GetBounds(square);
+            var bounds = _geometry.GetBounds(square);
             context.Custom(new PieceDrawOperation(picture, bounds));
         }
     }
+    
 }

@@ -1,6 +1,6 @@
 using Avalonia.Controls;
+using chess.Core;
 using Chess.Core;
-using chess.Session;
 
 namespace chess;
 
