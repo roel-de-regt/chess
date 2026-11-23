@@ -2,8 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using Avalonia.Input;
-using Avalonia.Media;
+using Avalonia;
 using Chess.Core;
 using Chess.Extensions;
 using chess.Rendering;
@@ -14,24 +13,67 @@ public class InteractiveBoardControl : StaticBoardControl
 {
     private Square? _selectedSquare;
     private List<Move>? _possibleMoves;
-
-    public event EventHandler<Move>? MoveRequested;
     
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    public event EventHandler<Move>? MoveRequested;
+
+    protected override bool OnSquarePressed(Square square)
     {
-        var point = e.GetPosition(this);
+        base.OnSquarePressed(square);
+        if (FindMoveTarget(square, out _)) return false;
 
-        if (Geometry.FindSquare(point, out var square))
+        var piece = Position.Board[square];
+        if (piece.IsEmpty || piece.Side != Position.SideToMove) return false;
+
+        _selectedSquare = square;
+        var moveGenerator = new MoveGenerator(Position);
+        _possibleMoves = moveGenerator.GetPossibleValidMoves(square).ToList();
+        RefreshHighlights();
+        return true;
+    }
+
+    protected override void OnSquareClicked(Square square)
+    {
+        base.OnSquareClicked(square);
+        if (!FindMoveTarget(square, out var move)) return;
+        MoveRequested?.Invoke(this, move);
+        _selectedSquare = null;
+        _possibleMoves = null;
+        RefreshHighlights();
+    }
+
+    protected override void OnDragStarted(Square square, BoardPoint point)
+    {
+        base.OnDragStarted(square, point);
+        PositionLayer.DragStart(square, point);
+     }
+
+    protected override void OnDragMoved(BoardPoint position)
+    {
+        base.OnDragMoved(position);
+        PositionLayer.DragMove(position);
+    }
+
+    protected override void OnDragEnded(Square square)
+    {
+        base.OnDragEnded(square);
+        if (FindMoveTarget(square, out var move))
         {
-            if (FindMoveTarget(square, out var move))
-                FinishMove(move);
-            else
-                StartMove(square);
+            PositionLayer.DragFinish(square);
+            MoveRequested?.Invoke(this, move);
+            _selectedSquare = null;
+            _possibleMoves = null;
+            RefreshHighlights();
         }
+        else
+        {
+            PositionLayer.DragCancel();
+        }
+            
+    }
 
-        InvalidateVisual();
-
-        base.OnPointerPressed(e);
+    protected override void OnDragAborted()
+    {
+        base.OnDragAborted();
     }
 
     protected override void AddHighlights(Action<Highlight> addHighlight)
@@ -45,25 +87,6 @@ public class InteractiveBoardControl : StaticBoardControl
             var piece = Position!.Board[move.To];
             addHighlight(new Highlight(move.To, piece.IsEmpty ? HighlightType.PossibleMove : HighlightType.PossibleCapture));
         }
-    }
-
-    private void StartMove(Square from)
-    {
-        var piece = Position!.Board[from];
-        if (piece.IsEmpty || piece.Side != Position.SideToMove) return;
-
-        _selectedSquare = from;
-        var moveGenerator = new MoveGenerator(Position);
-        _possibleMoves = moveGenerator.GetPossibleValidMoves(from).ToList();
-        RefreshHighlights();
-    }
-
-    private void FinishMove(Move move)
-    {
-        MoveRequested?.Invoke(this, move);
-        _selectedSquare = null;
-        _possibleMoves = null;
-        RefreshHighlights();
     }
 
     private bool FindMoveTarget(Square square, [NotNullWhen(true)] out Move? move)

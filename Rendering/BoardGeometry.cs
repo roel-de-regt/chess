@@ -16,6 +16,8 @@ public class BoardGeometry
         BoardBounds = new Rect(bounds.Left + horOffset, bounds.Top + vertOffset, boardSize, boardSize);
         
         var squareSize = boardSize / 8;
+        SquareSize = new Size(squareSize, squareSize);
+        
         var y = BoardBounds.Bottom;
         for (var rank = 0; rank < 8; rank++)
         {
@@ -30,6 +32,8 @@ public class BoardGeometry
     }
     
     public Rect BoardBounds { get; }
+    
+    public Size SquareSize { get; }
     
     public Rect GetBounds(Square square) => _squareBounds[square.Rank, square.File];
 
@@ -47,4 +51,14 @@ public class BoardGeometry
         square = new Square(rank, file);
         return true;
     }
+
+    public Point ToPoint(BoardPoint value)
+        => new Point(
+            BoardBounds.Left + value.File * SquareSize.Width,
+            BoardBounds.Bottom - value.Rank * SquareSize.Height);
+
+    public BoardPoint ToBoardPoint(Point point)
+        => new BoardPoint(
+             (point.X - BoardBounds.Left) / SquareSize.Width,
+            (BoardBounds.Bottom - point.Y) / SquareSize.Height);
 }

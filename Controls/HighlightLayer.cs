@@ -12,7 +12,7 @@ public sealed class HighlightLayer : Control
     private static readonly IBrush SelectedBrush = new SolidColorBrush(Colors.DarkGreen, 0.5);
     private static readonly IBrush LastMoveBrush = new SolidColorBrush(Colors.LightGreen, 0.5);
     private static readonly IBrush CheckedBrush = new SolidColorBrush(Colors.Red);
-    private BoardGeometry _geometry;
+    private BoardGeometry _geometry = null!;
     private readonly List<Highlight> _highlights = new(64);
 
     public void SetGeometry(BoardGeometry geometry)
