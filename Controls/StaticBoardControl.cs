@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Chess.Core;
-using Chess.Extensions;
 using chess.Rendering;
 
 namespace Chess.Controls;
@@ -13,8 +12,8 @@ public class StaticBoardControl : Panel
 {
     private Move? _lastMove;
     private bool _kingIsInCheck;
-
-    private readonly PointerLayer _pointerLayer = new() { IsHitTestVisible = true };
+    private BoardGeometry? _geometry;
+    
     private readonly BoardLayer _boardLayer = new() { IsHitTestVisible = false };
     private readonly HighlightLayer _highlightLayer = new() { IsHitTestVisible = false };
     private readonly PositionLayer _positionLayer = new() { IsHitTestVisible = false };
@@ -24,17 +23,9 @@ public class StaticBoardControl : Panel
     public StaticBoardControl()
     {
         Background = Brushes.Transparent;
-        Children.Add(_pointerLayer);
         Children.Add(_boardLayer);
         Children.Add(_highlightLayer);
         Children.Add(_positionLayer);
-
-        _pointerLayer.SquarePressed += OnSquarePressed;
-        _pointerLayer.SquareClicked += OnSquareClicked;
-        _pointerLayer.DragStarted += OnDragStarted;
-        _pointerLayer.DragMoved += OnDragMoved;
-        _pointerLayer.DragEnded += OnDragEnded;
-        _pointerLayer.DragAborted += OnDragAborted;
     }
     
     public void Display(Position position, Move? lastMove)
@@ -48,28 +39,15 @@ public class StaticBoardControl : Panel
     }
 
     protected Position Position { get; private set; } = null!;
-    protected BoardGeometry Geometry { get; private set; } = null!;
+    
     protected PositionLayer PositionLayer => _positionLayer;
 
-    protected virtual bool OnSquarePressed(Square square)
+    protected virtual void OnGeometryChanged(BoardGeometry geometry)
     {
-        return false;
+        _boardLayer.SetGeometry(geometry);
+        _positionLayer.SetGeometry(geometry);
+        _highlightLayer.SetGeometry(geometry);
     }
-
-    protected virtual void OnSquareClicked(Square square)
-    { }
-    
-    protected virtual void OnDragStarted(Square square, BoardPoint point)
-    { }
-    
-    protected virtual void OnDragMoved(BoardPoint position)
-    { }
-    
-    protected virtual void OnDragEnded(Square square)
-    { }
-    
-    protected virtual void OnDragAborted()
-    { }
     
     protected override Size ArrangeOverride(Size finalSize)
     {
@@ -81,13 +59,10 @@ public class StaticBoardControl : Panel
             boardSize,
             boardSize);
 
-        if (Geometry?.BoardBounds != bounds)
+        if (_geometry?.BoardBounds != bounds)
         {
-            Geometry = new BoardGeometry(bounds);
-            _pointerLayer.SetGeometry(Geometry);
-            _boardLayer.SetGeometry(Geometry);
-            _highlightLayer.SetGeometry(Geometry);
-            _positionLayer.SetGeometry(Geometry);
+            _geometry = new BoardGeometry(bounds);
+            OnGeometryChanged(_geometry);
         }
 
         return base.ArrangeOverride(finalSize);

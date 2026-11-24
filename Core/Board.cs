@@ -1,8 +1,5 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Text;
-using Avalonia.Input;
 using Chess.Extensions;
 
 namespace Chess.Core;
@@ -107,7 +104,7 @@ public class Board
             for (var file = 0; file < 8; file++)
             if (_grid[rank, file] == piece)
             {
-                square = new Square(rank, file);
+                square = new Square(file, rank);
                 return true;
             }
         square = default;

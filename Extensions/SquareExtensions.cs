@@ -12,10 +12,10 @@ public static class SquareExtensions
         public bool IsDark => (square.File + square.Rank) % 2 == 0;
         
         public static IEnumerable<Square> AllInRank(int rank) =>
-            Enumerable.Range(0, 8).Select(file => new Square(rank, file));
+            Enumerable.Range(0, 8).Select(file => new Square(file, rank));
         
         public static IEnumerable<Square> AllInFile(int file) =>
-            Enumerable.Range(0, 8).Select(rank => new Square(rank, file));
+            Enumerable.Range(0, 8).Select(rank => new Square(file, rank));
 
         public static IEnumerable<Square> All() => Enumerable
             .Range(0, 8).SelectMany(Square.AllInRank);
@@ -29,7 +29,7 @@ public static class SquareExtensions
                     var rank = fen[0];
                     var file = fen[1];
                     if (rank >= '1' && rank <= '8' && file >= '1' && file <= '8')
-                        return new Square(rank - '1', file - 'a');
+                        return new Square(file - 'a', rank - '1');
                     break;
                 }
                 case 1 when fen[0] == '-':

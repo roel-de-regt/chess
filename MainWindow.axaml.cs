@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Controls;
 using chess.Core;
 using Chess.Core;
@@ -16,6 +17,26 @@ public partial class MainWindow : Window
         ChessBoard.MoveRequested += OnMoveRequested;
     }
 
+    private async void NewGame_Click(object? sender, EventArgs e)
+    {
+        
+    }
+
+    private async void OpenGame_Click(object? sender, EventArgs e)
+    {
+        
+    }
+
+    private async void SaveGame_Click(object? sender, EventArgs e)
+    {
+        
+    }
+
+    private async void SaveGameAs_Click(object? sender, EventArgs e)
+    {
+        
+    }
+    
     private void OnMoveRequested(object? sender, Move move)
     {
         _game.MakeMove(move);

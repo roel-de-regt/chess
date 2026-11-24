@@ -48,7 +48,7 @@ public class BoardGeometry
         var rank = Math.Clamp(7 - (int)Math.Truncate(relativePoint.Y / squareBounds.Height), 0, 7);
         var file = Math.Clamp((int)Math.Truncate(relativePoint.X / squareBounds.Width), 0, 7);
         
-        square = new Square(rank, file);
+        square = new Square(file, rank);
         return true;
     }
 

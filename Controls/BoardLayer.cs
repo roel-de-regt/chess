@@ -12,15 +12,15 @@ public sealed class BoardLayer : Control
 {
     private static readonly IBrush DarkBrush = Brushes.BurlyWood;
     private static readonly IBrush LightBrush = Brushes.BlanchedAlmond;
-    private BoardGeometry _boardGeometry = null!;
+    private BoardGeometry? _geometry;
     private FormattedText[] _vertLabels = null!;
     private FormattedText[] _horLabels = null!;
     private double _horLabelMargin;
     private double _vertLabelMargin;
-
+ 
     public void SetGeometry(BoardGeometry geometry)
     {
-        _boardGeometry = geometry;
+        _geometry = geometry;
 
         var squareBounds = geometry.GetBounds(Square.A1);
         var fontSize = squareBounds.Height * 0.15;
@@ -35,9 +35,12 @@ public sealed class BoardLayer : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+
+        if (_geometry is not { } geometry) return;
+        
         foreach (var square in Square.All())
         {
-            var bounds = _boardGeometry.GetBounds(square);
+            var bounds = geometry.GetBounds(square);
             var brush = square.IsDark ? DarkBrush : LightBrush;
             context.DrawRectangle(brush, null, bounds);
         }
@@ -45,7 +48,7 @@ public sealed class BoardLayer : Control
         foreach (var square in Square.AllInRank(0))
         {
             var formattedText = _horLabels[square.File];
-            var rect = _boardGeometry.GetBounds(square);
+            var rect = geometry.GetBounds(square);
             var x = rect.Left + _horLabelMargin;
             var y = rect.Bottom - formattedText.Height - _vertLabelMargin;
             context.DrawText(formattedText, new Point(x, y));
@@ -54,7 +57,7 @@ public sealed class BoardLayer : Control
         foreach (var square in Square.AllInFile(7))
         {
             var formattedText = _vertLabels[square.Rank];
-            var rect = _boardGeometry.GetBounds(square);
+            var rect = geometry.GetBounds(square);
             var x = rect.Right - formattedText.Width - _horLabelMargin;
             var y = rect.Top + _vertLabelMargin;
             context.DrawText(formattedText, new Point(x, y));

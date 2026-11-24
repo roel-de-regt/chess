@@ -1,5 +1,3 @@
-using System;
-
 namespace Chess.Core;
 
 public enum MoveType

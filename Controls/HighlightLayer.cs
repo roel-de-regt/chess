@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
@@ -31,9 +30,11 @@ public sealed class HighlightLayer : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        if (_geometry is not { } geometry) return;
+        
         foreach (var highlight in _highlights)
         {
-            var rect = _geometry.GetBounds(highlight.Square);
+            var rect = geometry.GetBounds(highlight.Square);
             switch (highlight.Type)
             {
                 case HighlightType.Selected:

@@ -1,6 +1,4 @@
 using System;
-using System.Collections;
-using System.Text.RegularExpressions;
 using Chess.Extensions;
 
 namespace Chess.Core;
@@ -8,7 +6,7 @@ namespace Chess.Core;
 public record Position
 {
     public static readonly Position
-        Initial = new Position("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+        Initial = new Position("8/1P6/7k/8/8/K7/6p1/8 w - - 0 1");
     // "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     // "8/1P6/7k/8/8/K7/6p1/8 w - - 0 1"
     public Position(string fenString)

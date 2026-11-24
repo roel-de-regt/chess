@@ -2,7 +2,7 @@ using System;
 
 namespace Chess.Core;
 
-public readonly record struct Square(int Rank, int File)
+public readonly record struct Square(int File, int Rank)
 {
     public static readonly Square A1 =  new Square(0, 0);
     
@@ -17,7 +17,7 @@ public readonly record struct Square(int Rank, int File)
         var file = File + fileOffset;
         if (rank is >= 0 and <= 7 && file is >= 0 and <= 7)
         {
-            to = new Square(rank, file);
+            to = new Square(file, rank);
             return true;
         }
         else

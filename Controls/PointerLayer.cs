@@ -27,20 +27,22 @@ public class PointerLayer : Control
     private Size _tapSize = new(4, 4);
     private Size _dragSize;
     
-    private BoardGeometry _geometry = null!;
+    private BoardGeometry? _geometry;
     private PointerState _state = PointerState.Idle;
     private Square? _squarePressed;
     private Point? _positionPressed;
+
+    public event Action<Square, BoardPoint>? SquareHover;
     
-    public event Func<Square, bool>? SquarePressed;
+    public event Func<Square, BoardPoint, bool>? SquarePressed;
     
-    public event Action<Square>? SquareClicked;
+    public event Action<Square, BoardPoint>? SquareClicked;
 
     public event Action<Square, BoardPoint>? DragStarted;
 
     public event Action<BoardPoint>? DragMoved;
 
-    public event Action<Square>? DragEnded;
+    public event Action<Square, BoardPoint>? DragEnded;
 
     public event Action? DragAborted;
     
@@ -70,6 +72,8 @@ public class PointerLayer : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (_geometry is not { } geometry) return;
+        
         if (_state == PointerState.Dragging)
         {
             // just in case we missed something
@@ -79,12 +83,12 @@ public class PointerLayer : Control
 
         _state = PointerState.Idle;
         var point = e.GetPosition(this);
-        if (_geometry.FindSquare(point, out var square))
+        if (geometry.FindSquare(point, out var square))
         {
             _state = PointerState.PressedPossibleClick;
             _squarePressed = square;
             _positionPressed = point;
-            if (SquarePressed?.Invoke(square) ?? false)
+            if (SquarePressed?.Invoke(square, geometry.ToBoardPoint(point)) ?? false)
             {
                 _state |= PointerState.PressedPossibleDrag;
             }
@@ -94,12 +98,20 @@ public class PointerLayer : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_state == PointerState.Idle) return;
+        if (_geometry is not { } geometry) return;
 
         var point = e.GetPosition(this);
         if (_state == PointerState.Dragging)
         {
-            DragMoved?.Invoke(_geometry.ToBoardPoint(point));
+            DragMoved?.Invoke(geometry.ToBoardPoint(point));
+            return;
+        }
+        else if (_state == PointerState.Idle)
+        {
+            if (_geometry.FindSquare(point, out var square))
+            {
+                SquareHover?.Invoke(square, geometry.ToBoardPoint(point));
+            }
             return;
         }
 
@@ -120,17 +132,20 @@ public class PointerLayer : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_geometry is not { } geometry) return;
 
+        var point = e.GetPosition(this);
+        var boardPoint = geometry.ToBoardPoint(point);
+        
         if (_state.HasFlag(PointerState.PressedPossibleClick))
         {
-            SquareClicked?.Invoke(_squarePressed!.Value);
+            SquareClicked?.Invoke(_squarePressed!.Value, boardPoint);
         }
         else if (_state == PointerState.Dragging)
         {
-            var position = e.GetPosition(this);
-            if (_geometry.FindSquare(position, out var square))
+            if (geometry.FindSquare(point, out var square))
             {
-                DragEnded?.Invoke(square);
+                DragEnded?.Invoke(square, boardPoint);
             }
             else
             {
