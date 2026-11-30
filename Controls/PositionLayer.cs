@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Chess.Core;
-using Chess.Extensions;
 using chess.Rendering;
 
 namespace Chess.Controls;
@@ -19,7 +18,7 @@ public sealed class PositionLayer : Control
     }
     
     private BoardGeometry? _geometry;
-    private Board? _board;
+    private Position? _position;
     private readonly List<OccupiedSquare> _occupiedSquares = new(32);
 
     private OccupiedSquare? _dragObject;
@@ -30,11 +29,11 @@ public sealed class PositionLayer : Control
         InvalidateVisual();
     }
 
-    public void SetBoard(Board board)
+    public void SetPosition(Position position)
     {
-        _board = board;
+        _position = position;
         _occupiedSquares.Clear();
-        foreach (var (square, piece) in board.OccupiedSquares())
+        foreach (var (square, piece) in position.GetPieces())
         {
             var occupiedSquare = new OccupiedSquare()
             {

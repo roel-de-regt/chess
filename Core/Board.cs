@@ -1,138 +1,174 @@
-using System;
-using System.Text;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Diagnostics.Contracts;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using Chess.Extensions;
 
 namespace Chess.Core;
 
-public class Board
+public struct Board
 {
-    public static Board FromFen(string fen)
+    private const int BitBoardStorageLength = 12;
+    
+    private ulong _white;
+    private ulong _black;
+    private BitBoardStorage _bitboards;
+
+    public Piece GetPiece(Square square)
     {
-        var grid = new Piece[8, 8];
-        var fenRanks = fen.Split('/');
-        if (fenRanks.Length != 8) throw new FormatException("Invalid fen: invalid number of ranks");
+        var mask = (ulong)square;
         
-        var rank = 7;
-        foreach (var fenRank in fenRanks)
+        // most squares are empty so optimize
+
+        if (((_white | _black) & mask) == 0) return Piece.Empty;
+
+        var index = FindIndex(mask);
+        Debug.Assert(index >= 0);
+
+        return ToPiece(index);
+    }
+
+    // adds a piece, assuming the square is empty
+    
+    public void AddPiece(Square square, Piece piece)
+    {
+        Debug.Assert(piece != Piece.Empty);
+        
+        var mask = (ulong)square;
+        var index = ToIndex(piece);
+        
+        Debug.Assert(((_white | _black) & mask) == 0);
+
+        _bitboards[index] |= mask;
+        GetOccupancyRef(ref this, index) |= mask;
+    }
+    
+    // moves a piece, assuming the square being moved is not empty
+    
+    public void MovePiece(Square from, Square to)
+    {
+        var fromMask = (ulong)from;
+        var toMask = (ulong)to;
+
+        Debug.Assert(fromMask != toMask);
+        
+        var index = FindIndex(fromMask);
+        Debug.Assert(index >= 0);
+
+        var capturedIndex = FindIndex(toMask);
+        if (capturedIndex >= 0)
         {
-            var file = 0;
-            foreach (var fenChar in fenRank)
-            {
-                if (file > 7)  throw new FormatException("Invalid fen: too many files");
-                if (char.IsDigit(fenChar))
-                    file += fenChar - '0';
-                else
-                    grid[rank, file++] = Piece.FromFen(fenChar);
-            }
-            rank--;
+            _bitboards[capturedIndex] &= ~toMask;
+            GetOccupancyRef(ref this, capturedIndex) &= ~toMask;
         }
-        if (rank >= 0) throw new FormatException("Invalid fen: not enough files");
-
-        return new Board(grid);
+        
+        _bitboards[index] = (_bitboards[index] & ~fromMask) | toMask;
+        ref ulong occupancy = ref GetOccupancyRef(ref this, index);
+        occupancy = (occupancy & ~fromMask) | toMask;
     }
     
-    private readonly Piece[,] _grid;
+    // removes a piece
 
-    private Board(Piece[,] grid)
+    public void RemovePiece(Square square)
     {
-        _grid = (Piece[,])grid.Clone();
-        WhiteKingSquare = Find(Piece.WhiteKing);
-        BlackKingSquare = Find(Piece.BlackKing);
+        var mask = (ulong)square;
+
+        var index = FindIndex(mask);
+        if (index < 0) return;
+
+        _bitboards[index] &= ~mask;
+        GetOccupancyRef(ref this, index) &= ~mask;
     }
     
-    public Board(Board prevBoard, Move move) : this(prevBoard._grid)
+    public Piece this[Square square]
     {
-        var (from, to, type) = move;
-        
-        var pieceMoving = _grid[from.Rank, from.File];
-        _grid[from.Rank, from.File] = Piece.Empty;
-        
-        if (pieceMoving == Piece.WhiteKing)
-            WhiteKingSquare = to;
-        else if (pieceMoving == Piece.BlackKing)
-            BlackKingSquare = to;
-        
-        switch (type)
+        get => GetPiece(square);
+        set
         {
-            case MoveType.EnPassant:
-                _grid[to.Rank, to.File] = pieceMoving;
-                _grid[from.Rank, to.File] = Piece.Empty;
-                break;
-            case MoveType.Castle:
-                _grid[to.Rank, to.File] = pieceMoving;
-                if (to.File > 3)
-                {
-                    _grid[to.Rank, to.File - 1] = _grid[to.Rank, 7];
-                    _grid[to.Rank, 7] = Piece.Empty;
-                }
-                else
-                {
-                    _grid[to.Rank, to.File + 1] = _grid[to.Rank, 0];
-                    _grid[to.Rank, 0] = Piece.Empty;
-                }
-                break;
-            case MoveType.PromoteKnight:
-                _grid[to.Rank, to.File] = Piece.Create(pieceMoving.Side, PieceType.Knight);
-                break;
-            case MoveType.PromoteBishop:
-                _grid[to.Rank, to.File] = Piece.Create(pieceMoving.Side, PieceType.Bishop);
-                break;
-            case MoveType.PromoteRook:
-                _grid[to.Rank, to.File] = Piece.Create(pieceMoving.Side, PieceType.Rook);
-                break;
-            case MoveType.PromoteQueen:
-                _grid[to.Rank, to.File] = Piece.Create(pieceMoving.Side, PieceType.Queen);
-                break;
-            default:
-                _grid[to.Rank, to.File] = pieceMoving;
-                break;
+            RemovePiece(square);
+            if (value != Piece.Empty)
+                AddPiece(square, value);
         }
     }
-    
-    public Piece this[Square square] => _grid[square.Rank, square.File];
-    
-    public Square WhiteKingSquare { get; }
-    
-    public Square BlackKingSquare { get; }
 
-    public Square Find(Piece piece)
-        => TryFind(piece, out var square) ? square : throw new InvalidOperationException();
+    public ulong WhiteMask => _white;
 
-    public bool TryFind(Piece piece, out Square square)
-    {
-        for (var rank = 0; rank < 8; rank++)
-            for (var file = 0; file < 8; file++)
-            if (_grid[rank, file] == piece)
-            {
-                square = new Square(file, rank);
-                return true;
-            }
-        square = default;
-        return false;
-    }
+    public ulong BlackMask => _black;
+
+    [Pure]
+    public ulong GetPieceMask(Piece piece) => _bitboards[ToIndex(piece)];
     
-    public string ToFen()
+    [Pure]
+    public Square WhiteKingSquare => (Square)_bitboards[ToIndex(Piece.WhiteKing)];
+
+    [Pure]
+    public Square BlackKingSquare => (Square)_bitboards[ToIndex(Piece.BlackKing)];
+
+    [Pure]
+    public bool IsWhite(Square square)
+        => (_white & (ulong)square) != 0;
+
+    [Pure]
+    public bool IsBlack(Square square)
+        => (_black & (ulong)square) != 0;
+    
+    [Pure]
+    public bool IsOccupied(Square square)
+        => ((_black | _white) & (ulong)square) != 0;
+
+    [Pure]
+    public IEnumerable<(Square, Piece)> GetPieces()
     {
-        var sb = new StringBuilder(71);
-        for (var rank = 7; rank >= 0; rank--)
+        for (var i = 0; i < BitBoardStorageLength; i++)
         {
-            var empty = 0;
-            for (var file = 0; file < 8; file++)
+            var bb = _bitboards[i];
+            while (bb != 0ul)
             {
-                var piece = _grid[rank, file];
-                if (piece.IsEmpty) 
-                    empty++;
-                else
-                {
-                    if (empty != 0) sb.Append((char)('0' + empty));
-                    empty = 0;
-                    sb.Append(piece.ToFen());
-                }
+                yield return (GetSquare(bb), ToPiece(i));
+                bb &= bb - 1;
             }
-
-            if (rank != 0) sb.Append('/');
+        } 
+    }
+    
+    [Pure]
+    private int FindIndex(ulong mask)
+    {
+        if ((_black & mask) != 0)
+        {
+            for (var i = 0; i < 6; i++)
+                if ((_bitboards[i] & mask) != 0)
+                    return i;
+        }
+        else if ((_white & mask) != 0)
+        {
+            for (var i = 6; i < 12; i++)
+                if ((_bitboards[i] & mask) != 0)
+                    return i;
         }
 
-        return sb.ToString();
+        return -1;
+    }
+
+    private static ref ulong GetOccupancyRef(ref Board board, int index)
+        => ref (index > 5 ? ref board._white : ref board._black);    
+      
+    private static Piece ToPiece(int index)
+        => (Piece)(index - (index > 5 ? 5 : 6));
+    
+    private static int ToIndex(Piece piece)
+        => (int)piece + (piece.IsWhite ? 5 : 6);
+    
+    private static Square GetSquare(ulong bb)
+    {
+        Debug.Assert(bb != 0ul);
+        var index = BitOperations.TrailingZeroCount(bb);
+        return new Square(index & 7, index >> 3);
+    }
+    
+    [InlineArray(BitBoardStorageLength)]
+    private struct BitBoardStorage
+    {
+        private ulong _first;
     }
 }

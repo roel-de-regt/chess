@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Chess.Core;
 using chess.Rendering;
-using Microsoft.Extensions.Caching.Distributed;
 using SkiaSharp;
 
 namespace Chess.Controls;

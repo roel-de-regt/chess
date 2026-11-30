@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Chess.Core;
+using Chess.Extensions;
 using chess.Rendering;
 
 namespace Chess.Controls;
@@ -32,9 +33,8 @@ public class StaticBoardControl : Panel
     {
         Position = position;
         _lastMove = lastMove;
-        var moveGenerator = new MoveGenerator(position);
-        _kingIsInCheck = moveGenerator.IsSquareAttacked(position.KingSquare);
-        _positionLayer.SetBoard(Position.Board);
+        _kingIsInCheck = MoveGenerator.IsSquareAttacked(position.Board, position.KingSquare, position.SideToMove.Opponent);
+        _positionLayer.SetPosition(position);
         RefreshHighlights();
     }
 

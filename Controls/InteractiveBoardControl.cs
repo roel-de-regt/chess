@@ -48,7 +48,7 @@ public class InteractiveBoardControl : StaticBoardControl
         addHighlight(new Highlight(_selectedSquare.Value, HighlightType.Selected));
         foreach (var move in _possibleMoves ?? Enumerable.Empty<Move>())
         {
-            var piece = Position!.Board[move.To];
+            var piece = Position![move.To];
             addHighlight(new Highlight(move.To, piece.IsEmpty ? HighlightType.PossibleMove : HighlightType.PossibleCapture));
         }
     }
@@ -65,12 +65,13 @@ public class InteractiveBoardControl : StaticBoardControl
     {
         if (FindMoveTarget(square, out _)) return false;
 
-        var piece = Position.Board[square];
+        var piece = Position[square];
         if (piece.IsEmpty || piece.Side != Position.SideToMove) return false;
 
         _selectedSquare = square;
-        var moveGenerator = new MoveGenerator(Position);
-        _possibleMoves = moveGenerator.GetPossibleValidMoves(square).ToList();
+        _possibleMoves = MoveGenerator.GetLegalMoves(Position).Where(m => m.From == square).ToList();
+        //var moveGenerator = new MoveGenerator(Position);
+        //_possibleMoves = moveGenerator.GetPossibleValidMoves(square).ToList();
         RefreshHighlights();
         return true;
     }

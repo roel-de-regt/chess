@@ -15,7 +15,7 @@ public class GameSession
 
     public void MakeMove(Move move)
     {
-        Position = new Position(Position, move);
+        Position = Position.MakeMove(move);
         LastMove = move;
     }
 }

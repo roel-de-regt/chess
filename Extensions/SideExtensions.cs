@@ -1,4 +1,3 @@
-using System;
 using Chess.Core;
 
 namespace Chess.Extensions;
@@ -11,24 +10,5 @@ public static class SideExtensions
 
         public bool IsWhite => side == Side.White;
         public bool IsBlack => side == Side.Black;
-        
-        public static Side FromFen(ReadOnlySpan<char> fen)
-        {
-            if (fen.Length != 1)
-                throw new FormatException("Invalid fen");
-            return fen[0] switch
-            {
-                'w' => Side.White,
-                'b' => Side.Black,
-                _ => throw new FormatException("Invalid fen")
-            };
-        }
-        
-        public char ToFen() => side switch
-        {
-            Side.Black => 'b',
-            Side.White => 'w',
-            _ => throw new InvalidCastException()
-        };
     }
 }

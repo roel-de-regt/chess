@@ -19,24 +19,24 @@ public static class SquareExtensions
 
         public static IEnumerable<Square> All() => Enumerable
             .Range(0, 8).SelectMany(Square.AllInRank);
-
-        public static Square? FromFen(ReadOnlySpan<char> fen)
+        
+        public Square Step(int rankOffset, int fileOffset)
+            => square.TryStep(rankOffset, fileOffset, out var to) ? to : throw new InvalidOperationException();
+    
+        public bool TryStep(int rankOffset, int fileOffset, out Square to)
         {
-            switch (fen.Length)
+            var rank = square.Rank + rankOffset;
+            var file = square.File + fileOffset;
+            if (rank is >= 0 and <= 7 && file is >= 0 and <= 7)
             {
-                case 2:
-                {
-                    var rank = fen[0];
-                    var file = fen[1];
-                    if (rank >= '1' && rank <= '8' && file >= '1' && file <= '8')
-                        return new Square(file - 'a', rank - '1');
-                    break;
-                }
-                case 1 when fen[0] == '-':
-                    return null;
+                to = new Square(file, rank);
+                return true;
             }
-
-            throw new FormatException("Invalid fen square");
+            else
+            {
+                to = default;
+                return false;
+            }
         }
     }
 }

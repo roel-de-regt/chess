@@ -22,7 +22,7 @@ public sealed class BoardLayer : Control
     {
         _geometry = geometry;
 
-        var squareBounds = geometry.GetBounds(Square.A1);
+        var squareBounds = geometry.GetBounds(default);
         var fontSize = squareBounds.Height * 0.15;
         _horLabelMargin = fontSize / 2;
         _vertLabelMargin = fontSize / 4;
