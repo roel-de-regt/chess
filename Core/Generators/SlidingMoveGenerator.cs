@@ -1,9 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Chess.Extensions;
 
-namespace Chess.Core;
+namespace Chess.Core.Generators;
 
 public static class SlidingMoveGenerator
 {
@@ -29,10 +30,14 @@ public static class SlidingMoveGenerator
         new(Slide.SouthWest, -9, ~(Rank1 | FileA))
     ];
 
-    public static IEnumerable<Move> GetPseudoMoves(Position position)
-        => GetPseudoMoves(position, PieceType.Bishop, Slide.Diagonal)
-            .Concat(GetPseudoMoves(position, PieceType.Rook, Slide.Orthogonal))
-            .Concat(GetPseudoMoves(position, PieceType.Queen, Slide.Orthogonal | Slide.Diagonal));
+    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType pieceType)
+        => pieceType switch
+        {
+            PieceType.Bishop => GetPseudoMoves(position, PieceType.Bishop, Slide.Diagonal),
+            PieceType.Rook => GetPseudoMoves(position, PieceType.Rook, Slide.Orthogonal),
+            PieceType.Queen => GetPseudoMoves(position, PieceType.Queen, Slide.Orthogonal | Slide.Diagonal),
+            _ => throw new InvalidOperationException()
+        };
 
     public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType type, Slide slide)
     {

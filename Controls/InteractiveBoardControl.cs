@@ -84,7 +84,7 @@ public class InteractiveBoardControl : StaticBoardControl
             return;
         }
         if (!FindMoveTarget(square, out var move)) return;
-        if (move.Type == MoveType.Promote)
+        if (move.IsPromotion)
         {
             _promotionLayer.Show(move, point);
         }
@@ -108,7 +108,7 @@ public class InteractiveBoardControl : StaticBoardControl
     {
         if (FindMoveTarget(square, out var move))
         {
-            if (move.Type == MoveType.Promote)
+            if (move.IsPromotion)
             {
                 _promotionLayer.Show(move, point);
             }

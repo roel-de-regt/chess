@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Chess.Core;
 using Chess.Extensions;
 
-namespace Chess.Core;
+namespace Chess.Core.Generators;
 
 public static class KingMoveGenerator
 {
@@ -111,13 +112,13 @@ public static class KingMoveGenerator
         if (kingSideCastle &&
             !MoveGenerator.IsSquareAttacked(in position.Board, square + 1, opponent))
         {
-            yield return new(square, square + 2, MoveType.Castle);
+            yield return new(square, square + 2, MoveType.CastleKing);
         }
 
         if (queenSideCastle &&
             !MoveGenerator.IsSquareAttacked(in position.Board, square - 1, opponent))
         {
-            yield return new(square, square - 2, MoveType.Castle);
+            yield return new(square, square - 2, MoveType.CastleQueen);
         }   }
 
     private static bool Attacked(Position position, ulong targetMask)

@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
+using Chess.Core.Generators;
 using Chess.Extensions;
 
 namespace Chess.Core;
@@ -56,22 +57,55 @@ public static class MoveGenerator
         (Slide.NorthWest, 1, -1)
     ];
 
-    public static IEnumerable<Move> GetLegalMoves(Position position)
+    public static IEnumerable<Move> GetLegalMoves(Position position, PieceType? pieceType = null)
     {
-        foreach (var move in GetPseudoMoves(position))
+        foreach (var move in GetPseudoMoves(position, pieceType))
         {
             var newPosition = position.MakeMove(move);
             if (!IsSquareAttacked(newPosition.Board, newPosition.OpposingKingSquare, newPosition.SideToMove))
                 yield return move;
         }
     }
-    
-    public static IEnumerable<Move> GetPseudoMoves(Position position)
-        => PawnMoveGenerator.GetPseudoMoves(position)
-            .Concat(KnightMoveGenerator.GetPseudeMoves(position))
-            .Concat(SlidingMoveGenerator.GetPseudoMoves(position))
-            .Concat(KingMoveGenerator.GetPseudeMoves(position));
 
+    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType? pieceType = null)
+    {
+        if (pieceType is null || pieceType.Value == PieceType.Pawn)
+        {
+            foreach (var move in PawnMoveGenerator.GetPseudoMoves(position))
+                yield return move;
+        }
+
+        if (pieceType is null || pieceType.Value == PieceType.Knight)
+        {
+            foreach (var move in KnightMoveGenerator.GetPseudeMoves(position))
+                yield return move;
+        }
+
+        if (pieceType is null || pieceType.Value == PieceType.Bishop)
+        {
+            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Bishop))
+                yield return move;
+        }
+
+        if (pieceType is null || pieceType.Value == PieceType.Rook)
+        {
+            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Rook))
+                yield return move;
+        }
+
+        if (pieceType is null || pieceType.Value == PieceType.Queen)
+        {
+            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Queen))
+                yield return move;
+        }
+
+        if (pieceType is null || pieceType.Value == PieceType.King)
+        {
+            foreach (var move in KingMoveGenerator.GetPseudeMoves(position))
+                yield return move;
+        }
+    }
+ 
     public static bool IsSquareAttacked(in Board board, Square square, Side bySide)
         => PawnMoveGenerator.IsSquareAttacked(board, square, bySide)
                || KnightMoveGenerator.IsSquareAttacked(board, square, bySide)

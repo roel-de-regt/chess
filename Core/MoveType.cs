@@ -4,8 +4,8 @@ public enum MoveType
 {
     Default = 0,
     EnPassant,
-    Castle,
-    Promote,
+    CastleKing,
+    CastleQueen,
     PromoteQueen,
     PromoteRook,
     PromoteBishop,

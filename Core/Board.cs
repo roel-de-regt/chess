@@ -15,6 +15,7 @@ public struct Board
     private ulong _black;
     private BitBoardStorage _bitboards;
 
+    [Pure]
     public Piece GetPiece(Square square)
     {
         var mask = (ulong)square;

@@ -1,13 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using chess.Core.Notation;
 using Chess.Extensions;
 
 namespace Chess.Core;
 
+public enum PositionState
+{
+    Default,
+    InCheck,
+    Checkmate,
+    Stalemate
+}
+
 public record Position
 {
     private readonly Board _board;
+    private PositionState? _state;
     
     public static readonly Position
         Initial = Fen.Parse("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
@@ -35,6 +45,8 @@ public record Position
     public Piece this[Square square] => _board[square];
 
     public ref readonly Board Board => ref _board;
+
+    public PositionState State => _state ?? CalculateState();
     
     public IEnumerable<(Square, Piece)> GetPieces()
         => _board.GetPieces();
@@ -75,12 +87,13 @@ public record Position
                 nextBoard.MovePiece(from, to);
                 nextBoard.RemovePiece(new Square(to.File, from.Rank));
                 break;
-            case MoveType.Castle:
+            case MoveType.CastleKing:
                 nextBoard.MovePiece(from, to);
-                if (to.File > 3)
-                    nextBoard.MovePiece(new Square(7, to.Rank), new Square(to.File - 1, to.Rank));
-                else
-                    nextBoard.MovePiece(new Square(0, to.Rank), new Square(to.File + 1, to.Rank));
+                nextBoard.MovePiece(new Square(7, to.Rank), new Square(to.File - 1, to.Rank));
+                break;
+            case MoveType.CastleQueen:
+                nextBoard.MovePiece(from, to);
+                nextBoard.MovePiece(new Square(0, to.Rank), new Square(to.File + 1, to.Rank));
                 break;
             case MoveType.PromoteKnight:
                 nextBoard.RemovePiece(from);
@@ -160,4 +173,22 @@ public record Position
         => pieceMoving.Type == PieceType.Pawn && Math.Abs(move.From.Rank - move.To.Rank) == 2
             ? move.To
             : null;
+
+    private PositionState CalculateState()
+    {
+        // Are we in check and are there any legal moves?
+
+        var inCheck = MoveGenerator.IsSquareAttacked(in _board, KingSquare, SideToMove.Opponent);
+        var legalMoves = MoveGenerator.GetLegalMoves(this).Any();
+
+        _state = (inCheck, legalMoves) switch
+        {
+            (false, false) => PositionState.Stalemate,
+            (true, false) => PositionState.Checkmate,
+            (true, true) => PositionState.InCheck,
+            (false, true) => PositionState.Default
+        };
+
+        return _state.Value;
+    }
 }

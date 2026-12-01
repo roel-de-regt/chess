@@ -1,4 +1,4 @@
-namespace chess.Core.Notation;
+namespace Chess.Games.Notation;
 
 public static class Pgn
 {

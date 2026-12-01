@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Chess.Extensions;
 
-namespace Chess.Core;
+namespace Chess.Core.Generators;
 
 public class KnightMoveGenerator
 {

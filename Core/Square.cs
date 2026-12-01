@@ -37,6 +37,8 @@ public readonly record struct Square
     public int File => _index & 7;
 
     public int Rank => _index >> 3;
+    
+    public override string ToString() => $"{(char)('a' + File)}{(char)('1' + Rank)}";
 }
 //
 // public readonly record struct Square(int File, int Rank)

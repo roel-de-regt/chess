@@ -2,18 +2,23 @@ using System;
 using Avalonia.Controls;
 using chess.Core;
 using Chess.Core;
+using Chess.Games;
 
 namespace chess;
 
 public partial class MainWindow : Window
 {
-    private GameSession _game = new GameSession();
+    private Game _game;
+    private GamePosition _gamePosition;
     
     public MainWindow()
     {
         InitializeComponent();
 
-        ChessBoard.Display(_game.Position, _game.LastMove);
+        _game = new Game();
+        _gamePosition = _game.InitialPosition;
+        
+        ChessBoard.Display(_gamePosition.Position, _gamePosition.IncomingMove?.Move);
         ChessBoard.MoveRequested += OnMoveRequested;
     }
 
@@ -39,7 +44,7 @@ public partial class MainWindow : Window
     
     private void OnMoveRequested(object? sender, Move move)
     {
-        _game.MakeMove(move);
-        ChessBoard.Display(_game.Position, _game.LastMove);
+        _gamePosition = _gamePosition.AddContinuation(move).To;
+        ChessBoard.Display(_gamePosition.Position, _gamePosition.IncomingMove!.Move);
     }
 }

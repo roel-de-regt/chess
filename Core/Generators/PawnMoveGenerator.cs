@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Chess.Extensions;
 
-namespace Chess.Core;
+namespace Chess.Core.Generators;
 
 public static class PawnMoveGenerator
 {
@@ -128,7 +128,10 @@ public static class PawnMoveGenerator
             // normalized coordinates.
             if (toIndex >= 56)
             {
-                yield return new(from, to, MoveType.Promote);
+                yield return new(from, to, MoveType.PromoteQueen);
+                yield return new(from, to, MoveType.PromoteRook);
+                yield return new(from, to, MoveType.PromoteBishop);
+                yield return new(from, to, MoveType.PromoteKnight);
             }
             else if (enPassant)
             {
