@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using Chess.Core;
 using Chess.Extensions;
@@ -22,17 +23,30 @@ public static class Fen
             BlackQueenSideCastleAllowed = fenArgs[2].Contains('q'),
 
             EnPassantSquare = ParseSquare(fenArgs[3]),
-            HalfMoveCount = int.Parse(fenArgs[4]),
-            MoveNumber = int.Parse(fenArgs[5])
+            HalfMoveCount = int.Parse(fenArgs[4], CultureInfo.InvariantCulture),
+            MoveNumber = int.Parse(fenArgs[5], CultureInfo.InvariantCulture)
         };
     }
     
     public static string Format(Position position)
     {
-        var fenArgs = new string[6];
-        fenArgs[0] = FormatBoard(position);
-        fenArgs[1] = Format(position.SideToMove);
-        return string.Join(' ', fenArgs);
+        var castling = new StringBuilder(4);
+        if (position.WhiteKingSideCastleAllowed)
+            castling.Append('K');
+        if (position.WhiteQueenSideCastleAllowed)
+            castling.Append('Q');
+        if (position.BlackKingSideCastleAllowed)
+            castling.Append('k');
+        if (position.BlackQueenSideCastleAllowed)
+            castling.Append('q');
+
+        return string.Join(' ',
+            FormatBoard(position),
+            Format(position.SideToMove),
+            castling.Length == 0 ? "-" : castling.ToString(),
+            position.EnPassantSquare is { } square ? Format(square) : "-",
+            position.HalfMoveCount.ToString(CultureInfo.InvariantCulture),
+            position.MoveNumber.ToString(CultureInfo.InvariantCulture));
     }
     
     public static Board ParseBoard(string fen)
@@ -80,6 +94,9 @@ public static class Fen
                 }
             }
 
+            if (empty != 0)
+                sb.Append((char)('0' + empty));
+
             if (rank != 0) sb.Append('/');
         }
 
@@ -103,9 +120,9 @@ public static class Fen
         {
             case 2:
             {
-                var rank = fen[0];
-                var file = fen[1];
-                if (rank >= '1' && rank <= '8' && file >= '1' && file <= '8')
+                var file = fen[0];
+                var rank = fen[1];
+                if (file is >= 'a' and <= 'h' && rank is '3' or '6')
                     return new Square(file - 'a', rank - '1');
                 break;
             }

@@ -19,5 +19,7 @@ public sealed class Game
 
     public Dictionary<string, string> Tags { get; } = new(StringComparer.Ordinal);
 
+    public List<string> Comments { get; } = [];
+
     public GameResult Result { get; set; } = GameResult.Unfinished;
 }

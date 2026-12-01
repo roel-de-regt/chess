@@ -120,7 +120,7 @@ public record Position
     }
     
     private int CalculateMoveNumber()
-        => MoveNumber + SideToMove == Side.Black ? 1 : 0;
+        => MoveNumber + (SideToMove == Side.Black ? 1 : 0);
 
     private int CalculateHalfMoveCount(Piece pieceMoving, Move move)
     {
@@ -171,7 +171,7 @@ public record Position
 
     private static Square? CalculateEnPassantSquare(Piece pieceMoving, Move move)
         => pieceMoving.Type == PieceType.Pawn && Math.Abs(move.From.Rank - move.To.Rank) == 2
-            ? move.To
+            ? new Square(move.To.File, (move.From.Rank + move.To.Rank) / 2)
             : null;
 
     private PositionState CalculateState()
