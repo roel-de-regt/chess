@@ -33,6 +33,16 @@ public class InteractiveBoardControl : StaticBoardControl
         _pointerLayer.DragEnded += OnDragEnded;
     }
 
+    public override void Display(Position position, Move? lastMove)
+    {
+        _selectedSquare = null;
+        _possibleMoves = null;
+        _promotionLayer.IsVisible = false;
+        _pointerLayer.ResetInteraction();
+        PositionLayer.DragCancel();
+        base.Display(position, lastMove);
+    }
+
     protected override void OnGeometryChanged(BoardGeometry geometry)
     {
         base.OnGeometryChanged(geometry);

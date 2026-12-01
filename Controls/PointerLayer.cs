@@ -51,6 +51,9 @@ public class PointerLayer : Control
         _dragSize = _tapSize * 1.5;
     }
     
+    internal void ResetInteraction()
+        => _state = PointerState.Idle;
+
     public void SetGeometry(BoardGeometry geometry)
     {
         _geometry = geometry;

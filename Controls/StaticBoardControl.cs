@@ -29,7 +29,7 @@ public class StaticBoardControl : Panel
         Children.Add(_positionLayer);
     }
     
-    public void Display(Position position, Move? lastMove)
+    public virtual void Display(Position position, Move? lastMove)
     {
         Position = position;
         _lastMove = lastMove;
