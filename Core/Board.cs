@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Contracts;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Avalonia.Controls.Documents;
 using Chess.Extensions;
 
 namespace Chess.Core;
@@ -30,6 +32,12 @@ public struct Board
         return ToPiece(index);
     }
 
+    public readonly void CountMaterial(Span<int> counts)
+    {
+        for (var i = 0; i < BitBoardStorageLength; i++)
+            counts[i] = BitOperations.PopCount(_bitboards[i]);
+    }
+    
     // adds a piece, assuming the square is empty
     
     public void AddPiece(Square square, Piece piece)
