@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Avalonia;
+using Avalonia.Data;
+using Avalonia.Input;
 using Chess.Core;
 using Chess.Extensions;
 using chess.Rendering;
@@ -10,13 +13,24 @@ namespace Chess.Controls;
 
 public class InteractiveBoardControl : StaticBoardControl
 {
+    public static readonly StyledProperty<bool> IsWaitingForComputerProperty =
+        AvaloniaProperty.Register<InteractiveBoardControl, bool>(nameof(IsWaitingForComputer));
+
     private readonly PromotionLayer _promotionLayer = new();
     private readonly PointerLayer _pointerLayer = new();
+    private IDisposable? _waitCursorOverride;
+    private Cursor? _waitCursor;
     
     private Square? _selectedSquare;
     private List<Move>? _possibleMoves;
     
     public event EventHandler<Move>? MoveRequested;
+
+    public bool IsWaitingForComputer
+    {
+        get => GetValue(IsWaitingForComputerProperty);
+        set => SetValue(IsWaitingForComputerProperty, value);
+    }
 
     public InteractiveBoardControl()
     {
@@ -35,12 +49,38 @@ public class InteractiveBoardControl : StaticBoardControl
 
     public override void Display(Position position, Move? lastMove)
     {
+        ResetInteraction();
+        base.Display(position, lastMove);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != IsWaitingForComputerProperty)
+            return;
+
+        _pointerLayer.IsHitTestVisible = !IsWaitingForComputer;
+        if (IsWaitingForComputer)
+        {
+            ResetInteraction();
+            RefreshHighlights();
+            _waitCursor ??= new Cursor(StandardCursorType.Wait);
+            _waitCursorOverride = SetValue(CursorProperty, _waitCursor, BindingPriority.Animation);
+        }
+        else
+        {
+            _waitCursorOverride?.Dispose();
+            _waitCursorOverride = null;
+        }
+    }
+
+    private void ResetInteraction()
+    {
         _selectedSquare = null;
         _possibleMoves = null;
         _promotionLayer.IsVisible = false;
         _pointerLayer.ResetInteraction();
         PositionLayer.DragCancel();
-        base.Display(position, lastMove);
     }
 
     protected override void OnGeometryChanged(BoardGeometry geometry)
@@ -73,6 +113,7 @@ public class InteractiveBoardControl : StaticBoardControl
     
     private bool OnSquarePressed(Square square, BoardPoint point)
     {
+        if (IsWaitingForComputer) return false;
         if (FindMoveTarget(square, out _)) return false;
 
         var piece = Position[square];

@@ -18,8 +18,11 @@ public partial class MainWindow : Window
         Patterns = ["*.pgn"]
     };
 
-    private Game _game = new();
-    private GamePosition _gamePosition;
+    private readonly GameController _controller = new()
+    {
+        WhitePlayer = PlayerType.Human,
+        BlackPlayer = PlayerType.Computer
+    };
     private IStorageFile? _saveFile;
     private string? _suggestedFileName;
     private bool _fileActionInProgress;
@@ -28,16 +31,20 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        _gamePosition = _game.InitialPosition;
+        _controller.StateChanged += (_, _) => DisplayPosition();
         DisplayPosition();
         ChessBoard.MoveRequested += OnMoveRequested;
-        Closed += (_, _) => _saveFile?.Dispose();
+        Closed += (_, _) =>
+        {
+            _controller.Dispose();
+            _saveFile?.Dispose();
+        };
     }
 
-    private void NewGame_Click(object? sender, EventArgs e)
+    private async void NewGame_Click(object? sender, EventArgs e)
     {
         if (!_fileActionInProgress)
-            SetGame(new Game(), null);
+            await SetGameAsync(new Game(), null);
     }
 
     private async void OpenGame_Click(object? sender, EventArgs e)
@@ -68,7 +75,7 @@ public partial class MainWindow : Window
             ?? throw new FormatException("The selected file contains no PGN game.");
 
         // The source may contain other games, so saving an imported game uses the save picker.
-        SetGame(game, file.Name);
+        await SetGameAsync(game, file.Name);
     }
 
     private Task SaveGameAsync()
@@ -105,7 +112,7 @@ public partial class MainWindow : Window
 
     private async Task WriteGameAsync(IStorageFile file)
     {
-        var pgn = Pgn.Format(_game);
+        var pgn = Pgn.Format(_controller.Game);
         await using var stream = await file.OpenWriteAsync();
         if (stream.CanSeek)
             stream.SetLength(0);
@@ -135,25 +142,36 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SetGame(Game game, string? suggestedFileName)
+    private Task SetGameAsync(Game game, string? suggestedFileName)
     {
         _saveFile?.Dispose();
         _saveFile = null;
         _suggestedFileName = suggestedFileName;
-        _game = game;
-        _gamePosition = game.InitialPosition;
-        while (_gamePosition.Continuation is { } move)
-            _gamePosition = move.To;
-
-        DisplayPosition();
+        return RunTurnsAsync(() => _controller.LoadGameAsync(game));
     }
 
     private void DisplayPosition()
-        => ChessBoard.Display(_gamePosition.Position, _gamePosition.IncomingMove?.Move);
-
-    private void OnMoveRequested(object? sender, Move move)
     {
-        _gamePosition = _gamePosition.AddContinuation(move).To;
-        DisplayPosition();
+        var position = _controller.CurrentPosition;
+        ChessBoard.Display(position.Position, position.IncomingMove?.Move);
+        ChessBoard.IsWaitingForComputer = _controller.IsThinking;
+        ChessBoard.IsHitTestVisible = _controller.IsThinking || _controller.CanHumanMove;
+    }
+
+    private async void OnMoveRequested(object? sender, Move move)
+        => await RunTurnsAsync(() => _controller.PlayHumanMoveAsync(move));
+
+    private async Task RunTurnsAsync(Func<Task> play)
+    {
+        try
+        {
+            await play();
+        }
+        catch (InvalidOperationException ex)
+        {
+            var message = MessageBoxManager.GetMessageBoxStandard(
+                "Could not continue game", ex.Message, ButtonEnum.Ok, MsBox.Avalonia.Enums.Icon.Error);
+            await message.ShowWindowDialogAsync(this);
+        }
     }
 }
