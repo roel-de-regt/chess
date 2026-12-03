@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using Chess.Core;
 
@@ -12,18 +13,26 @@ public class ChessEngine
         Move? bestMove = null;
         var bestScore = int.MinValue;
         var nodes = 0L;
-        
+        var equalCount = 0;
+
         foreach (var move in MoveGenerator.GetLegalMoves(position))
         {
             var nextPosition = position.MakeMove(move);
-            var score = -Search(nextPosition, depth, 0, ref nodes, cancellationToken);
+            var score = -Search(nextPosition, depth - 1, 1,
+                ref nodes, cancellationToken);
+
             if (score > bestScore)
             {
-                bestMove = move;
                 bestScore = score;
+                bestMove = move;
+                equalCount = 1;
+            }
+            else if (score == bestScore)
+            {
+                if (Random.Shared.Next(++equalCount) == 0)
+                    bestMove = move;
             }
         }
-
         return new SearchResult(bestMove, bestScore, nodes);
     }
 
