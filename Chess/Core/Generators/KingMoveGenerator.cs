@@ -64,7 +64,7 @@ public static class KingMoveGenerator
         0xA0E0000000000000UL, 0x40C0000000000000UL,
     ];
 
-    public static IEnumerable<Move> GetPseudeMoves(Position position)
+    public static IEnumerable<Move> GetPseudeMoves(Position position, MoveFilter filter)
     {
         ref readonly var board = ref position.Board;
         var black = position.SideToMove.IsBlack;
@@ -72,7 +72,13 @@ public static class KingMoveGenerator
         // find the pawns and our own pieces which would block its moves
 
         var square = black ? board.BlackKingSquare : board.WhiteKingSquare;
-        var targets = ~(black ? position.Board.BlackMask : position.Board.WhiteMask);
+        var targets = (filter & MoveFilter.All) switch
+        {
+            MoveFilter.Captures => black ? position.Board.WhiteMask : position.Board.BlackMask,
+            MoveFilter.Quiet => ~(position.Board.WhiteMask | position.Board.BlackMask),
+            MoveFilter.All => ~(black ? position.Board.BlackMask : position.Board.WhiteMask),
+            _ => 0UL
+        };
         
         // step through the possible moves
 
@@ -84,6 +90,10 @@ public static class KingMoveGenerator
             yield return new(square, toIndex);
             toMask &= toMask - 1;
         }
+
+        // Castling is a quiet move.
+        if ((filter & MoveFilter.Quiet) == 0)
+            yield break;
         
         // check if we can still castle
 
@@ -119,7 +129,8 @@ public static class KingMoveGenerator
             !MoveGenerator.IsSquareAttacked(in position.Board, square - 1, opponent))
         {
             yield return new(square, square - 2, MoveType.CastleQueen);
-        }   }
+        }
+    }
 
     private static bool Attacked(Position position, ulong targetMask)
     {

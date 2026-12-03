@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using Chess.Extensions;
 
@@ -12,16 +13,28 @@ public static class Fen
         var fenArgs = fen.Split(' ');
         if (fenArgs.Length != 6) throw new FormatException("Invalid fen: invalid length");
 
-        return new Position(ParseBoard(fenArgs[0]))
+        var board = ParseBoard(fenArgs[0]);
+        if (BitOperations.PopCount(board.GetPieceMask(Piece.WhiteKing)) != 1 ||
+            BitOperations.PopCount(board.GetPieceMask(Piece.BlackKing)) != 1)
+            throw new FormatException("Invalid FEN: expected exactly one king per side.");
+
+        var side = ParseSide(fenArgs[1]);
+        var castling = fenArgs[2];
+        ValidateCastling(board, castling);
+        var enPassant = ParseSquare(fenArgs[3]);
+        if (enPassant is { } target)
+            ValidateEnPassant(board, side, target);
+
+        return new Position(board)
         {
-            SideToMove = ParseSide(fenArgs[1]),
+            SideToMove = side,
 
-            WhiteKingSideCastleAllowed = fenArgs[2].Contains('K'),
-            WhiteQueenSideCastleAllowed = fenArgs[2].Contains('Q'),
-            BlackKingSideCastleAllowed = fenArgs[2].Contains('k'),
-            BlackQueenSideCastleAllowed = fenArgs[2].Contains('q'),
+            WhiteKingSideCastleAllowed = castling.Contains('K'),
+            WhiteQueenSideCastleAllowed = castling.Contains('Q'),
+            BlackKingSideCastleAllowed = castling.Contains('k'),
+            BlackQueenSideCastleAllowed = castling.Contains('q'),
 
-            EnPassantSquare = ParseSquare(fenArgs[3]),
+            EnPassantSquare = enPassant,
             HalfMoveCount = int.Parse(fenArgs[4], CultureInfo.InvariantCulture),
             MoveNumber = int.Parse(fenArgs[5], CultureInfo.InvariantCulture)
         };
@@ -62,14 +75,16 @@ public static class Fen
             foreach (var fenChar in fenRank)
             {
                 if (file > 7)  throw new FormatException("Invalid fen: too many files");
-                if (char.IsDigit(fenChar))
+                if (fenChar is >= '1' and <= '8')
                     file += fenChar - '0';
                 else
                     board.AddPiece(new Square(file++, rank), ParsePiece(fenChar));
             }
+            if (file != 8)
+                throw new FormatException($"Invalid FEN: rank {rank + 1} must describe exactly eight squares.");
+
             rank--;
         }
-        if (rank >= 0) throw new FormatException("Invalid fen: not enough files");
 
         return board;
     }
@@ -112,6 +127,42 @@ public static class Fen
 
     private static string Format(Side side)
         => side == Side.White ? "w" : "b";
+
+    private static void ValidateCastling(in Board board, string castling)
+    {
+        if (castling == "-")
+            return;
+
+        if (castling.Length == 0)
+            throw new FormatException("Invalid FEN: missing castling field.");
+
+        foreach (var right in castling)
+        {
+            if (right is not ('K' or 'Q' or 'k' or 'q') || castling.IndexOf(right) != castling.LastIndexOf(right))
+                throw new FormatException("Invalid FEN: invalid or repeated castling right.");
+
+            var side = right is 'K' or 'Q' ? Side.White : Side.Black;
+            var rank = side.IsWhite ? 0 : 7;
+            var rookFile = right is 'K' or 'k' ? 7 : 0;
+            if (board[new Square(4, rank)] != Piece.Create(side, PieceType.King) ||
+                board[new Square(rookFile, rank)] != Piece.Create(side, PieceType.Rook))
+                throw new FormatException($"Invalid FEN: castling right '{right}' requires the king and rook on their home squares.");
+        }
+    }
+
+    private static void ValidateEnPassant(in Board board, Side side, Square target)
+    {
+        var targetRank = side.IsWhite ? 5 : 2;
+        if (target.Rank != targetRank)
+            throw new FormatException("Invalid FEN: en passant target rank disagrees with the side to move.");
+
+        var direction = side.IsWhite ? 1 : -1;
+        var pawnSquare = new Square(target.File, target.Rank - direction);
+        var origin = new Square(target.File, target.Rank + direction);
+        if (board.IsOccupied(target) || board.IsOccupied(origin) ||
+            board[pawnSquare] != Piece.Create(side.Opponent, PieceType.Pawn))
+            throw new FormatException("Invalid FEN: en passant target does not match an opposing pawn's double step.");
+    }
     
     private static Square? ParseSquare(string fen)
     {

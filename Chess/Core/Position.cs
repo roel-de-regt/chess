@@ -14,7 +14,7 @@ public enum PositionState
     Stalemate
 }
 
-public record Position
+public sealed class Position
 {
     private readonly Board _board;
     private PositionState? _state;

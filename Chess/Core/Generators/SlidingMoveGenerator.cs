@@ -30,16 +30,16 @@ public static class SlidingMoveGenerator
         new(Slide.SouthWest, -9, ~(Rank1 | FileA))
     ];
 
-    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType pieceType)
+    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType pieceType, MoveFilter filter)
         => pieceType switch
         {
-            PieceType.Bishop => GetPseudoMoves(position, PieceType.Bishop, Slide.Diagonal),
-            PieceType.Rook => GetPseudoMoves(position, PieceType.Rook, Slide.Orthogonal),
-            PieceType.Queen => GetPseudoMoves(position, PieceType.Queen, Slide.Orthogonal | Slide.Diagonal),
+            PieceType.Bishop => GetPseudoMoves(position, PieceType.Bishop, Slide.Diagonal, filter),
+            PieceType.Rook => GetPseudoMoves(position, PieceType.Rook, Slide.Orthogonal, filter),
+            PieceType.Queen => GetPseudoMoves(position, PieceType.Queen, Slide.Orthogonal | Slide.Diagonal, filter),
             _ => throw new InvalidOperationException()
         };
 
-    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType type, Slide slide)
+    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType type, Slide slide, MoveFilter filter)
     {
         var black = position.SideToMove.IsBlack;
         var pieces = position.Board.GetPieceMask(Piece.Create(position.SideToMove, type));
@@ -76,7 +76,9 @@ public static class SlidingMoveGenerator
 
                     // we have a pseudo move
 
-                    yield return new(fromIndex, (Square)pieceMask);
+                    var moveKind = (pieceMask & opponents) != 0 ? MoveFilter.Captures : MoveFilter.Quiet;
+                    if ((filter & moveKind) != 0)
+                        yield return new(fromIndex, (Square)pieceMask);
 
                     // check if we collide with one of our opponent pieces
 
@@ -128,4 +130,3 @@ public static class SlidingMoveGenerator
         return false;
     }
 }
-    

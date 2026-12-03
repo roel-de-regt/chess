@@ -42,7 +42,7 @@ public class ChessEngine : IChessEngine
         }
         return new SearchResult(bestMove, bestScore, nodes);
     }
-
+    
     private static int Search(Position position, int depth, int ply, ref long nodes, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Chess/Chess.csproj" />
+  <Project Path="ChessApp/ChessApp.csproj" />
+  <Project Path="ChessBench/ChessBench.csproj" />
+</Solution>

@@ -11,9 +11,9 @@ public static class PawnMoveGenerator
     private const ulong FileH = 0x8080808080808080UL;
 
     private const ulong Rank2 = 0x000000000000FF00UL;
-    private const ulong Rank5 = 0x000000FF00000000UL; 
+    private const ulong Rank5 = 0x000000FF00000000UL;
     
-    public static IEnumerable<Move> GetPseudoMoves(Position position)
+    public static IEnumerable<Move> GetPseudoMoves(Position position, MoveFilter filter)
     {
         ref readonly var board = ref position.Board;
         var black = position.SideToMove == Side.Black;
@@ -70,23 +70,28 @@ public static class PawnMoveGenerator
                       & (enPassant >> 9);
 
         // Emit all moves.
-        foreach (var move in Emit(single, 8, black))
-            yield return move;
+        if ((filter & MoveFilter.Quiet) != 0)
+        {
+            foreach (var move in Emit(single, 8, black))
+                yield return move;
+            foreach (var move in Emit(doubleStep, 16, black))
+                yield return move;
+        }
 
-        foreach (var move in Emit(doubleStep, 16, black))
-            yield return move;
+        if ((filter & MoveFilter.Captures) != 0)
+        {
+            foreach (var move in Emit(captureLeft, 7, black))
+                yield return move;
 
-        foreach (var move in Emit(captureLeft, 7, black))
-            yield return move;
+            foreach (var move in Emit(captureRight, 9, black))
+                yield return move;
 
-        foreach (var move in Emit(captureRight, 9, black))
-            yield return move;
+            foreach (var move in Emit(epLeft, 7, black, true))
+                yield return move;
 
-        foreach (var move in Emit(epLeft, 7, black, true))
-            yield return move;
-
-        foreach (var move in Emit(epRight, 9, black, true))
-            yield return move;
+            foreach (var move in Emit(epRight, 9, black, true))
+                yield return move;
+        }
     }
 
     public static bool IsSquareAttacked(in Board board, Square square, Side bySide)

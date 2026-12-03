@@ -71,7 +71,7 @@ public class SpeedBenchmark
 
     public void WarmUp()
     {
-        for (var i = 0; i<10; i++)
+        for (var i = 0; i<Positions.Count; i++)
         {
             var position = Fen.Parse(Positions[i]); 
             var (duration, nodes) = Test(position);
@@ -100,7 +100,7 @@ public class SpeedBenchmark
         var engine = new ChessEngine(false);
         
         var start = Stopwatch.GetTimestamp();
-        var result = engine.FindBestMove(position, 4);
+        var result = engine.FindBestMove(position, 7);
         var duration = Stopwatch.GetElapsedTime(start);
         return (duration, result);
     }

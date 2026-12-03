@@ -8,13 +8,35 @@ using Chess.Extensions;
 
 namespace Chess.Core;
 
-public struct Board
+public struct Board : IEquatable<Board>
 {
     private const int BitBoardStorageLength = 12;
     
     private ulong _white;
     private ulong _black;
     private BitBoardStorage _bitboards;
+
+    public readonly bool Equals(Board other)
+    {
+        ReadOnlySpan<ulong> pieces = _bitboards;
+        return pieces.SequenceEqual(other._bitboards);
+    }
+
+    public override readonly bool Equals(object? obj)
+        => obj is Board other && Equals(other);
+
+    public override readonly int GetHashCode()
+    {
+        var hash = new HashCode();
+        for (var i = 0; i < BitBoardStorageLength; i++)
+            hash.Add(_bitboards[i]);
+
+        return hash.ToHashCode();
+    }
+
+    public static bool operator ==(Board left, Board right) => left.Equals(right);
+
+    public static bool operator !=(Board left, Board right) => !left.Equals(right);
 
     [Pure]
     public Piece GetPiece(Square square)
