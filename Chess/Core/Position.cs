@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using chess.Core.Notation;
+using Chess.Core.Notation;
 using Chess.Extensions;
 
 namespace Chess.Core;

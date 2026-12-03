@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Chess.Core;
-using chess.Engine;
+using Chess.Engine.V1;
 
 namespace Chess.Games;
 
@@ -75,7 +75,7 @@ public sealed class GameController : IDisposable
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
                 var position = CurrentPosition.Position;
-                var result = await Task.Run(() => ChessEngine.FindBestMove(position, 4, token), token);
+                var result = await Task.Run(() => new ChessEngine(true).FindBestMove(position, 4, token), token);
                 token.ThrowIfCancellationRequested();
 
                 if (result.BestMove is not { } move)

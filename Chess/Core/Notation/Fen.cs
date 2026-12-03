@@ -1,10 +1,9 @@
 using System;
 using System.Globalization;
 using System.Text;
-using Chess.Core;
 using Chess.Extensions;
 
-namespace chess.Core.Notation;
+namespace Chess.Core.Notation;
 
 public static class Fen
 {

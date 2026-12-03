@@ -2,7 +2,7 @@ using System;
 using Chess.Core;
 using Chess.Extensions;
 
-namespace chess.Engine;
+namespace Chess.Engine.V2;
 
 public static class PositionEvaluator
 {

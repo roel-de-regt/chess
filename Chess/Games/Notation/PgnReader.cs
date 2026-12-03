@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using Chess.Core;
 using Chess.Core.Notation;
-using chess.Core.Notation;
 
 namespace Chess.Games.Notation;
 

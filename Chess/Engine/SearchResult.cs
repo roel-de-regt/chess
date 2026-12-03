@@ -1,5 +1,5 @@
 using Chess.Core;
 
-namespace chess.Engine;
+namespace Chess.Engine;
 
 public readonly record struct SearchResult(Move? BestMove, int Score, long Nodes);
