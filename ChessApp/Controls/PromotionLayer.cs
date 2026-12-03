@@ -4,10 +4,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Chess.Core;
-using chess.Rendering;
+using ChessApp.Rendering;
 using SkiaSharp;
 
-namespace Chess.Controls;
+namespace ChessApp.Controls;
 
 public sealed class PromotionLayer : Control
 { 

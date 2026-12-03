@@ -4,9 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Chess.Core;
 using Chess.Extensions;
-using chess.Rendering;
+using ChessApp.Rendering;
 
-namespace Chess.Controls;
+namespace ChessApp.Controls;
 
 public sealed class BoardLayer : Control
 {

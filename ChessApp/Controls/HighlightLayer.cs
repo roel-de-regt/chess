@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using chess.Rendering;
+using ChessApp.Rendering;
 
-namespace Chess.Controls;
+namespace ChessApp.Controls;
 
 public sealed class HighlightLayer : Control
 {

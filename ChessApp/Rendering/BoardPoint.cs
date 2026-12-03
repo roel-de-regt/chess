@@ -1,6 +1,6 @@
 using Chess.Core;
 
-namespace chess.Rendering;
+namespace ChessApp.Rendering;
 
 public record BoardPoint(double File, double Rank)
 {

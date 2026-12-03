@@ -5,9 +5,9 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Chess.Core;
-using chess.Rendering;
+using ChessApp.Rendering;
 
-namespace Chess.Controls;
+namespace ChessApp.Controls;
 
 
 public class PointerLayer : Control

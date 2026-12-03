@@ -3,7 +3,7 @@ using Avalonia.Platform;
 using SkiaSharp;
 using Svg.Skia;
 
-namespace chess.Rendering;
+namespace ChessApp.Rendering;
 
 public static class Pictures
 {
@@ -22,7 +22,7 @@ public static class Pictures
 
     private static SKPicture LoadPicture(string symbol)
     {
-        var uri = new Uri($"avares://chess/assets/pieces/{symbol}.svg");
+        var uri = new Uri($"avares://chessapp/assets/pieces/{symbol}.svg");
         using var stream = AssetLoader.Open(uri);
         var svg = new SKSvg();
         return svg.Load(stream) ?? throw new InvalidOperationException();

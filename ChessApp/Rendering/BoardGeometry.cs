@@ -2,7 +2,7 @@ using System;
 using Avalonia;
 using Chess.Core;
 
-namespace chess.Rendering;
+namespace ChessApp.Rendering;
 
 public class BoardGeometry
 {
