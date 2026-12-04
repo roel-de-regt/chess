@@ -4,8 +4,9 @@ using Chess.Core;
 
 namespace Chess.Engine;
 
-public class ChessEngine<TEvaluator> : IChessEngine
-    where TEvaluator : struct, IPositionEvaluator
+public class ChessEngine<TEvaluator, TState> : IChessEngine
+    where TEvaluator : struct, IPositionEvaluator<TState>
+    where TState : struct
 {
     private const int Infinity = int.MaxValue;
     private const int MateScore = 100_000;
@@ -18,11 +19,13 @@ public class ChessEngine<TEvaluator> : IChessEngine
 
         var alpha = -Infinity;
         var beta = Infinity;
-        
+
+        var state = TEvaluator.Initialize(position);
         foreach (var move in MoveGenerator.GetLegalMoves(position))
         {
+            var nextState = TEvaluator.Update(position, state, move);
             var nextPosition = position.MakeMove(move);
-            var score = -Search(nextPosition, depth - 1, 1, -beta, -alpha,
+            var score = -Search(nextPosition, nextState, depth - 1, 1, -beta, -alpha,
                 ref nodes, cancellationToken);
 
             if (score > bestScore)
@@ -35,7 +38,7 @@ public class ChessEngine<TEvaluator> : IChessEngine
         return new SearchResult(bestMove, bestScore, nodes);
     }
 
-    private static int Search(Position position, int depth, int ply, int alpha, int beta, ref long nodes, CancellationToken cancellationToken)
+    private static int Search(Position position, TState state, int depth, int ply, int alpha, int beta, ref long nodes, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         nodes++;
@@ -50,15 +53,16 @@ public class ChessEngine<TEvaluator> : IChessEngine
         
         if (depth == 0)
         {
-            return TEvaluator.Evaluate(position);
+            return TEvaluator.Evaluate(position, state);
         }
 
         var score = int.MinValue;
 
         foreach (var move in MoveGenerator.GetLegalMoves(position))
         {
+            var nextState = TEvaluator.Update(position, state, move);
             var nextPosition = position.MakeMove(move);
-            score = int.Max(score, -Search(nextPosition, depth - 1, ply + 1, -beta, -alpha, ref nodes, cancellationToken));
+            score = int.Max(score, -Search(nextPosition, nextState, depth - 1, ply + 1, -beta, -alpha, ref nodes, cancellationToken));
             alpha = Math.Max(alpha, score);
             if (alpha >= beta)
                 break;

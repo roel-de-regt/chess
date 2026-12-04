@@ -76,7 +76,7 @@ public sealed class GameController : IDisposable
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
                 var position = CurrentPosition.Position;
-                var result = await Task.Run(() => new ChessEngine<MaterialEvaluator>().FindBestMove(position, 6, token), token);
+                var result = await Task.Run(() => new ChessEngine<MaterialEvaluator, MaterialState>().FindBestMove(position, 6, token), token);
                 token.ThrowIfCancellationRequested();
 
                 if (result.BestMove is not { } move)

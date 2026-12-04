@@ -183,10 +183,12 @@ public struct Board : IEquatable<Board>
     private static ref ulong GetOccupancyRef(ref Board board, int index)
         => ref (index > 5 ? ref board._white : ref board._black);    
       
-    private static Piece ToPiece(int index)
+    [Pure]
+    public static Piece ToPiece(int index)
         => (Piece)(index - (index > 5 ? 5 : 6));
     
-    private static int ToIndex(Piece piece)
+    [Pure]
+    public static int ToIndex(Piece piece)
         => (int)piece + (piece.IsWhite ? 5 : 6);
     
     private static Square GetSquare(ulong bb)
