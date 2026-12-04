@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using Chess.Core;
 
@@ -16,10 +17,11 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         Move? bestMove = null;
         var bestScore = int.MinValue;
         var nodes = 0L;
-
+        
         var alpha = -Infinity;
         var beta = Infinity;
-
+        var count = 1;
+        
         var state = TEvaluator.Initialize(position);
         foreach (var move in MoveGenerator.GetLegalMoves(position))
         {
@@ -27,12 +29,22 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
             var nextPosition = position.MakeMove(move);
             var score = -Search(nextPosition, nextState, depth - 1, 1, -beta, -alpha,
                 ref nodes, cancellationToken);
-
+            Debug.WriteLine($"{move.From} {move.To} {score} {alpha}");
             if (score > bestScore)
             {
                 bestScore = score;
                 bestMove = move;
-                alpha = int.Max(alpha, bestScore);
+                alpha = int.Max(alpha, bestScore - 1);
+                count = 1;
+            }
+            else if (score == bestScore)
+            {
+                Debug.WriteLine("Equal score");
+                if (Random.Shared.Next(++count) == 0)
+                {
+                    bestMove = move;
+                    Debug.WriteLine("Changed best move");                    
+                }
             }
         }
         return new SearchResult(bestMove, bestScore, nodes);

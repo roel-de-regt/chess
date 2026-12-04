@@ -43,4 +43,10 @@ public sealed class GamePosition
         _alternatives.Add(alternative);
         return alternative;
     }
+
+    internal void RemoveContinuation()
+    {
+        Continuation = null;
+        _alternatives.Clear();
+    }
 }

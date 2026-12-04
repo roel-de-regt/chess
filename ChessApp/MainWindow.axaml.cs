@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Chess.Core;
 using Chess.Games;
@@ -23,6 +24,11 @@ public partial class MainWindow : Window
         WhitePlayer = PlayerType.Human,
         BlackPlayer = PlayerType.Computer
     };
+    private readonly NativeMenuItem _undoMoveMenuItem = new()
+    {
+        Header = "Undo Move",
+        Gesture = new KeyGesture(Key.Z, KeyModifiers.Meta)
+    };
     private IStorageFile? _saveFile;
     private string? _suggestedFileName;
     private bool _fileActionInProgress;
@@ -30,6 +36,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var gameMenu = (NativeMenuItem)NativeMenu.GetMenu(this)!.Items[0];
+        gameMenu.Menu!.Items.Insert(1, _undoMoveMenuItem);
+        _undoMoveMenuItem.Click += (_, _) => _controller.UndoMove();
 
         _controller.StateChanged += (_, _) => DisplayPosition();
         DisplayPosition();
@@ -152,6 +161,7 @@ public partial class MainWindow : Window
 
     private void DisplayPosition()
     {
+        _undoMoveMenuItem.IsEnabled = _controller.CanUndoMove;
         var position = _controller.CurrentPosition;
         ChessBoard.Display(position.Position, position.IncomingMove?.Move);
         ChessBoard.IsWaitingForComputer = _controller.IsThinking;

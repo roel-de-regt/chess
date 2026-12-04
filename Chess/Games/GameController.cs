@@ -25,10 +25,14 @@ public sealed class GameController : IDisposable
     public GamePosition CurrentPosition { get; private set; }
     public bool IsThinking { get; private set; }
     public bool CanHumanMove => Game.Result == GameResult.Unfinished && CurrentPlayer == PlayerType.Human;
+    public bool CanUndoMove => FindUndoPosition() is not null;
 
     public event EventHandler? StateChanged;
 
-    private PlayerType CurrentPlayer => CurrentPosition.Position.SideToMove == Side.White ? WhitePlayer : BlackPlayer;
+    private PlayerType CurrentPlayer => GetPlayer(CurrentPosition);
+
+    private PlayerType GetPlayer(GamePosition position)
+        => position.Position.SideToMove == Side.White ? WhitePlayer : BlackPlayer;
 
     public GameController()
     {
@@ -57,6 +61,33 @@ public sealed class GameController : IDisposable
         return ContinueTurnsAsync();
     }
 
+    public void UndoMove()
+    {
+        if (FindUndoPosition() is not { } position)
+            return;
+
+        CancelSearch();
+        position.RemoveContinuation();
+        CurrentPosition = position;
+        Game.Result = GameResult.Unfinished;
+        UpdateTurn();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private GamePosition? FindUndoPosition()
+    {
+        // Return to the last turn at which the human could choose a move.
+        for (var position = CurrentPosition.IncomingMove?.From;
+             position is not null;
+             position = position.IncomingMove?.From)
+        {
+            if (GetPlayer(position) == PlayerType.Human)
+                return position;
+        }
+
+        return null;
+    }
+
     private async Task ContinueTurnsAsync()
     {
         UpdateTurn();
@@ -76,7 +107,7 @@ public sealed class GameController : IDisposable
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
                 var position = CurrentPosition.Position;
-                var result = await Task.Run(() => new ChessEngine<MaterialEvaluator, MaterialState>().FindBestMove(position, 6, token), token);
+                var result = await Task.Run(() => new ChessEngine<PositionalEvaluator, PositionalState>().FindBestMove(position, 5, token), token);
                 token.ThrowIfCancellationRequested();
 
                 if (result.BestMove is not { } move)
