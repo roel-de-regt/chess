@@ -76,9 +76,10 @@ public static class SlidingMoveGenerator
 
                     // we have a pseudo move
 
-                    var moveKind = (pieceMask & opponents) != 0 ? MoveFilter.Captures : MoveFilter.Quiet;
+                    var isCapture = (pieceMask & opponents) != 0;
+                    var moveKind = isCapture ? MoveFilter.Captures : MoveFilter.Quiet;
                     if ((filter & moveKind) != 0)
-                        yield return new(fromIndex, (Square)pieceMask);
+                        yield return new(fromIndex, (Square)pieceMask, isCapture ? MoveType.Capture : MoveType.Quiet);
 
                     // check if we collide with one of our opponent pieces
 

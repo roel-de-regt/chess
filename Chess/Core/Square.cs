@@ -34,6 +34,8 @@ public readonly record struct Square
         _index = rank << 3 | file;
     }
 
+    public int Index => _index;
+
     public int File => _index & 7;
 
     public int Rank => _index >> 3;

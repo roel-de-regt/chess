@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Avalonia;
 using Avalonia.Data;
@@ -184,10 +183,10 @@ public class InteractiveBoardControl : StaticBoardControl
         PositionLayer.DragCancel();
     }
     
-    private bool FindMoveTarget(Square square, [NotNullWhen(true)] out Move? move)
+    private bool FindMoveTarget(Square square, out Move move)
     {
-        move = _possibleMoves?.FirstOrDefault(move => move.To == square);
-        return move != null;
+        move = _possibleMoves?.FirstOrDefault(move => move.To == square) ?? Move.None;
+        return !move.IsNone;
     }
 
     private void MakeMove(Move move)

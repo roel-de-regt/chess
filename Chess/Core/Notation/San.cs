@@ -37,9 +37,9 @@ public static partial class San
 
         switch (move.Type)
         {
-            case MoveType.CastleKing:
+            case MoveType.KingSideCastling:
                 return "O-O" + GetCheckSuffix(nextPosition.State);
-            case MoveType.CastleQueen:
+            case MoveType.QueenSideCastling:
                 return "O-O-O" + GetCheckSuffix(nextPosition.State);
         }
 
@@ -55,7 +55,7 @@ public static partial class San
 
         san.Append(GetSymbol(piece.Type));
         san.Append(Disambiguate(position, piece.Type, move));
-        san.Append(GetCapture(position.Board, move));
+        if (move.IsCapture) san.Append('x');
         san.Append(move.To.ToString());
         san.Append(GetPromotionSuffix(move));
         san.Append(GetCheckSuffix(nextPosition.State));
@@ -88,10 +88,10 @@ public static partial class San
     private static Move Parse(Position position, GroupCollection groups)
     {
         if (groups["castleKing"].Success)
-            return ParseCastle(position, MoveType.CastleKing);
+            return ParseCastle(position, MoveType.KingSideCastling);
 
         if (groups["castleQueen"].Success)
-            return ParseCastle(position, MoveType.CastleQueen);
+            return ParseCastle(position, MoveType.QueenSideCastling);
         
         var pieceGroup = groups["piece"];
         var pieceType = PieceType.Pawn;
@@ -118,25 +118,18 @@ public static partial class San
         var capture = groups["capture"].Success;
 
 
-        var moveType = MoveType.Default;
-
         var promotionGroup = groups["promotion"];
-        if (promotionGroup.Success)
-        {
-            moveType = promotionGroup.ValueSpan[0] switch
+        var promotion = promotionGroup.Success
+            ? promotionGroup.ValueSpan[0] switch
             {
-                'Q' => MoveType.PromoteQueen,
-                'R' => MoveType.PromoteRook,
-                'B' => MoveType.PromoteBishop,
-                'N' => MoveType.PromoteKnight,
+                'Q' => PieceType.Queen,
+                'R' => PieceType.Rook,
+                'B' => PieceType.Bishop,
+                'N' => PieceType.Knight,
                 _ => throw new FormatException("Invalid promotion")
-            };
-        }
-        else if (pieceType == PieceType.Pawn && capture && !position.Board.IsOccupied(to))
-        {
-            moveType = MoveType.EnPassant;
-        }
-        
+            }
+            : PieceType.None;
+
         Move? result = null;
         
         foreach (var move in MoveGenerator.GetLegalMoves(position, pieceType))
@@ -144,7 +137,7 @@ public static partial class San
             if (move.To != to) continue;
             if (fromRank >= 0 && fromRank != move.From.Rank) continue;
             if (fromFile >= 0 && fromFile != move.From.File) continue;
-            if (move.Type != moveType) continue;
+            if (move.IsCastling || move.IsCapture != capture || move.Promotion != promotion) continue;
             
             if (result is not null)
                 throw new FormatException("Invalid SAN: ambiguous move detected");
@@ -178,9 +171,6 @@ public static partial class San
             _ => string.Empty
         };
 
-    private static string GetCapture(in Board board, Move move)
-        => (board.IsOccupied(move.To) || move.Type == MoveType.EnPassant) ? "x" : string.Empty;
-    
     private static string GetCheckSuffix(PositionState state)
         => state switch
         {
@@ -190,12 +180,12 @@ public static partial class San
         };
 
     private static string GetPromotionSuffix(Move move)
-        => move.Type switch
+        => move.Promotion switch
         {
-            MoveType.PromoteBishop => "=B",
-            MoveType.PromoteKnight => "=N",
-            MoveType.PromoteRook   => "=R",
-            MoveType.PromoteQueen  => "=Q",
+            PieceType.Bishop => "=B",
+            PieceType.Knight => "=N",
+            PieceType.Rook   => "=R",
+            PieceType.Queen  => "=Q",
             _ => string.Empty
         };
     

@@ -33,7 +33,7 @@ public sealed class PromotionLayer : Control
     public event Action<Move>? PromotionSelected;
     public event Action? PromotionCancelled;
 
-    private Move _promotionMove = null!;
+    private Move _promotionMove;
     private BoardPoint _topLeft = null!;
     private BoardPoint? _hoverPoint;
     
@@ -93,7 +93,8 @@ public sealed class PromotionLayer : Control
         {
             if (!_bounds[i].Contains(point)) continue;
             IsVisible = false;
-            PromotionSelected?.Invoke(_promotionMove with { Type = _pieces[i].Type });
+            var type = _pieces[i].Type | (_promotionMove.IsCapture ? MoveType.Capture : MoveType.Quiet);
+            PromotionSelected?.Invoke(new Move(_promotionMove.From, _promotionMove.To, type));
             InvalidateVisual();
             return;
         }

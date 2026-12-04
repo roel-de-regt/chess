@@ -67,9 +67,10 @@ public class KnightMoveGenerator
         // find the pawns and our own pieces which would block its moves
 
         var knights = position.Board.GetPieceMask(black ? Piece.BlackKnight : Piece.WhiteKnight);
+        var opponents = black ? board.WhiteMask : board.BlackMask;
         var targets = (filter & MoveFilter.All) switch
         {
-            MoveFilter.Captures => black ? position.Board.WhiteMask : position.Board.BlackMask,
+            MoveFilter.Captures => opponents,
             MoveFilter.Quiet => ~(position.Board.WhiteMask | position.Board.BlackMask),
             MoveFilter.All => ~(black ? position.Board.BlackMask : position.Board.WhiteMask),
             _ => 0UL
@@ -85,7 +86,8 @@ public class KnightMoveGenerator
             while (toMask != 0ul)
             {
                 var toIndex = BitOperations.TrailingZeroCount(toMask);
-                yield return new(fromIndex, toIndex);
+                var type = (opponents & (1UL << toIndex)) != 0 ? MoveType.Capture : MoveType.Quiet;
+                yield return new(fromIndex, toIndex, type);
                 toMask &= toMask - 1;
             }
             

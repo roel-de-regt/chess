@@ -90,5 +90,4 @@ internal static class PieceSquareTables
         -30, -20, -10,   0,   0, -10, -20, -30,
         -50, -40, -30, -20, -20, -30, -40, -50
     ];
-    
 }

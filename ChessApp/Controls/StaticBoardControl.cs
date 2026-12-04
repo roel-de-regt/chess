@@ -77,10 +77,10 @@ public class StaticBoardControl : Panel
 
     protected virtual void AddHighlights(Action<Highlight> addHighlight)
     {
-        if (_lastMove is not null)
+        if (_lastMove is { } lastMove)
         {
-            addHighlight(new Highlight(_lastMove.From, HighlightType.LastMove));
-            addHighlight(new Highlight(_lastMove.To, HighlightType.LastMove));
+            addHighlight(new Highlight(lastMove.From, HighlightType.LastMove));
+            addHighlight(new Highlight(lastMove.To, HighlightType.LastMove));
         }
 
         if (_kingIsInCheck)

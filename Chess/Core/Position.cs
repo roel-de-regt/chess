@@ -54,7 +54,7 @@ public sealed class Position
     public Position MakeMove(Move move)
     {
         var pieceMoving = _board[move.From];
-        if (pieceMoving.IsEmpty || pieceMoving.Side != SideToMove) throw new InvalidOperationException();
+        if (move.IsNone || pieceMoving.IsEmpty || pieceMoving.Side != SideToMove) throw new InvalidOperationException();
 
         var (whiteKingSideCastleAllowed, whiteQueenSideCastleAllowed) = 
             CalculateCastleAllowed(Side.White, pieceMoving, move);
@@ -71,7 +71,7 @@ public sealed class Position
             WhiteQueenSideCastleAllowed = whiteQueenSideCastleAllowed,
             BlackKingSideCastleAllowed = blackKingSideCastleAllowed,
             BlackQueenSideCastleAllowed = blackQueenSideCastleAllowed,
-            EnPassantSquare = CalculateEnPassantSquare(pieceMoving, move)
+            EnPassantSquare = CalculateEnPassantSquare(move)
         };
     }
 
@@ -79,37 +79,26 @@ public sealed class Position
     {
         Board nextBoard = _board;
         
-        var (from, to, type) = move;
+        var from = move.From;
+        var to = move.To;
          
-        switch (type)
+        switch (move.Type)
         {
             case MoveType.EnPassant:
                 nextBoard.MovePiece(from, to);
                 nextBoard.RemovePiece(new Square(to.File, from.Rank));
                 break;
-            case MoveType.CastleKing:
+            case MoveType.KingSideCastling:
                 nextBoard.MovePiece(from, to);
                 nextBoard.MovePiece(new Square(7, to.Rank), new Square(to.File - 1, to.Rank));
                 break;
-            case MoveType.CastleQueen:
+            case MoveType.QueenSideCastling:
                 nextBoard.MovePiece(from, to);
                 nextBoard.MovePiece(new Square(0, to.Rank), new Square(to.File + 1, to.Rank));
                 break;
-            case MoveType.PromoteKnight:
+            case var _ when move.IsPromotion:
                 nextBoard.RemovePiece(from);
-                nextBoard[to] = Piece.Create(to.Rank == 0 ? Side.Black : Side.White, PieceType.Knight);
-                break;
-            case MoveType.PromoteBishop:
-                nextBoard.RemovePiece(from);
-                nextBoard[to] = Piece.Create(to.Rank == 0 ? Side.Black : Side.White, PieceType.Bishop);
-                break;
-            case MoveType.PromoteRook:
-                nextBoard.RemovePiece(from);
-                nextBoard[to] = Piece.Create(to.Rank == 0 ? Side.Black : Side.White, PieceType.Rook);
-                break;
-            case MoveType.PromoteQueen:
-                nextBoard.RemovePiece(from);
-                nextBoard[to] = Piece.Create(to.Rank == 0 ? Side.Black : Side.White, PieceType.Queen);
+                nextBoard[to] = Piece.Create(SideToMove, move.Promotion);
                 break;
             default:
                 nextBoard.MovePiece(from, to);
@@ -124,7 +113,7 @@ public sealed class Position
 
     private int CalculateHalfMoveCount(Piece pieceMoving, Move move)
     {
-        if (!_board.IsOccupied(move.To) && pieceMoving.Type != PieceType.Pawn)
+        if (!move.IsCapture && pieceMoving.Type != PieceType.Pawn)
             return HalfMoveCount + 1;
         else
             return 0;
@@ -169,8 +158,8 @@ public sealed class Position
         return (kingSideCastleAllowed, queenSideCastleAllowed);
     }
 
-    private static Square? CalculateEnPassantSquare(Piece pieceMoving, Move move)
-        => pieceMoving.Type == PieceType.Pawn && Math.Abs(move.From.Rank - move.To.Rank) == 2
+    private static Square? CalculateEnPassantSquare(Move move)
+        => move.IsDoublePush
             ? new Square(move.To.File, (move.From.Rank + move.To.Rank) / 2)
             : null;
 

@@ -89,7 +89,8 @@ public class SpeedBenchmark
             var (duration, result) = Test(position);
             totalDuration += duration;
             totalNodes += result.Nodes;
-            Console.WriteLine($"{i+1}/{Positions.Count}: { San.Format(position, result.BestMove!)} {result.Nodes} nodes in {duration.TotalMilliseconds} ms");
+            var san = result.BestMove is { } move ? San.Format(position, move) : "(none)";
+            Console.WriteLine($"{i+1}/{Positions.Count}: {san} {result.Nodes} nodes in {duration.TotalMilliseconds} ms");
         }
         
         Console.WriteLine($"Analyzed {totalNodes} nodes in {totalDuration.TotalSeconds} sec");

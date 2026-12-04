@@ -74,22 +74,22 @@ public static class PawnMoveGenerator
         {
             foreach (var move in Emit(single, 8, black))
                 yield return move;
-            foreach (var move in Emit(doubleStep, 16, black))
+            foreach (var move in Emit(doubleStep, 16, black, MoveType.DoublePush))
                 yield return move;
         }
 
         if ((filter & MoveFilter.Captures) != 0)
         {
-            foreach (var move in Emit(captureLeft, 7, black))
+            foreach (var move in Emit(captureLeft, 7, black, MoveType.Capture))
                 yield return move;
 
-            foreach (var move in Emit(captureRight, 9, black))
+            foreach (var move in Emit(captureRight, 9, black, MoveType.Capture))
                 yield return move;
 
-            foreach (var move in Emit(epLeft, 7, black, true))
+            foreach (var move in Emit(epLeft, 7, black, MoveType.EnPassant))
                 yield return move;
 
-            foreach (var move in Emit(epRight, 9, black, true))
+            foreach (var move in Emit(epRight, 9, black, MoveType.EnPassant))
                 yield return move;
         }
     }
@@ -110,7 +110,7 @@ public static class PawnMoveGenerator
         ulong sources,
         int offset,
         bool black,
-        bool enPassant = false)
+        MoveType type = MoveType.Quiet)
     {
         while (sources != 0)
         {
@@ -133,18 +133,14 @@ public static class PawnMoveGenerator
             // normalized coordinates.
             if (toIndex >= 56)
             {
-                yield return new(from, to, MoveType.PromoteQueen);
-                yield return new(from, to, MoveType.PromoteRook);
-                yield return new(from, to, MoveType.PromoteBishop);
-                yield return new(from, to, MoveType.PromoteKnight);
-            }
-            else if (enPassant)
-            {
-                yield return new(from, to, MoveType.EnPassant);
+                yield return new(from, to, MoveType.PromoteQueen | type);
+                yield return new(from, to, MoveType.PromoteRook | type);
+                yield return new(from, to, MoveType.PromoteBishop | type);
+                yield return new(from, to, MoveType.PromoteKnight | type);
             }
             else
             {
-                yield return new Move(from, to);
+                yield return new Move(from, to, type);
             }
 
             // Remove the lowest set bit.

@@ -31,28 +31,20 @@ public readonly struct MaterialEvaluator : IPositionEvaluator<MaterialState>
 
     public static MaterialState Update(Position position, MaterialState state, Move move)
     {
-        static int WeighPromotion(Side side, PieceType pieceType)
-            => Weights[Board.ToIndex(Piece.Create(side, pieceType))] -
-               Weights[side.IsWhite ? 6 : 5];
-        
         var evaluation = state.Evaluation;
-        
-        var capture = position.Board.GetPiece(move.To);
-        if (move.Type == MoveType.EnPassant)
-            capture = position.Board.GetPiece(position.EnPassantSquare!.Value);
-
-        if (capture != Piece.Empty)
-            evaluation -= Weights[Board.ToIndex(capture)];
-
-        evaluation = move.Type switch
+        if (move.IsCapture)
         {
-            MoveType.EnPassant => evaluation - Weights[position.SideToMove.IsWhite ? 5 : 6],
-            MoveType.PromoteQueen => evaluation + WeighPromotion(position.SideToMove, PieceType.Queen),
-            MoveType.PromoteRook => evaluation + WeighPromotion(position.SideToMove, PieceType.Rook),
-            MoveType.PromoteBishop => evaluation + WeighPromotion(position.SideToMove, PieceType.Bishop),
-            MoveType.PromoteKnight => evaluation + WeighPromotion(position.SideToMove, PieceType.Knight),
-            _ => evaluation
-        };
+            var capturedSquare = move.IsEnPassant ? new Square(move.To.File, move.From.Rank) : move.To;
+            var capturedPiece = position.Board.GetPiece(capturedSquare);
+            evaluation -= Weights[Board.ToIndex(capturedPiece)];
+        }
+
+        if (move.IsPromotion)
+        {
+            var side = position.SideToMove;
+            evaluation += Weights[Board.ToIndex(Piece.Create(side, move.Promotion))] -
+                          Weights[Board.ToIndex(Piece.Create(side, PieceType.Pawn))];
+        }
 
         return new MaterialState(evaluation);
     }

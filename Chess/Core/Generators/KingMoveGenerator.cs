@@ -72,9 +72,10 @@ public static class KingMoveGenerator
         // find the pawns and our own pieces which would block its moves
 
         var square = black ? board.BlackKingSquare : board.WhiteKingSquare;
+        var opponents = black ? board.WhiteMask : board.BlackMask;
         var targets = (filter & MoveFilter.All) switch
         {
-            MoveFilter.Captures => black ? position.Board.WhiteMask : position.Board.BlackMask,
+            MoveFilter.Captures => opponents,
             MoveFilter.Quiet => ~(position.Board.WhiteMask | position.Board.BlackMask),
             MoveFilter.All => ~(black ? position.Board.BlackMask : position.Board.WhiteMask),
             _ => 0UL
@@ -87,7 +88,8 @@ public static class KingMoveGenerator
         while (toMask != 0ul)
         {
             var toIndex = BitOperations.TrailingZeroCount(toMask);
-            yield return new(square, toIndex);
+            var type = (opponents & (1UL << toIndex)) != 0 ? MoveType.Capture : MoveType.Quiet;
+            yield return new(square, toIndex, type);
             toMask &= toMask - 1;
         }
 
@@ -122,13 +124,13 @@ public static class KingMoveGenerator
         if (kingSideCastle &&
             !MoveGenerator.IsSquareAttacked(in position.Board, square + 1, opponent))
         {
-            yield return new(square, square + 2, MoveType.CastleKing);
+            yield return new(square, square + 2, MoveType.KingSideCastling);
         }
 
         if (queenSideCastle &&
             !MoveGenerator.IsSquareAttacked(in position.Board, square - 1, opponent))
         {
-            yield return new(square, square - 2, MoveType.CastleQueen);
+            yield return new(square, square - 2, MoveType.QueenSideCastling);
         }
     }
 
