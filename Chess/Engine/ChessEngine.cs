@@ -63,11 +63,15 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
                 return 0;
         }
         
+        // if (depth == 0)
+        // {
+        //     return TEvaluator.Evaluate(position, state);
+        // }
         if (depth == 0)
-        {
-            return TEvaluator.Evaluate(position, state);
-        }
-
+            return Quiescence(
+                position, state, alpha, beta,
+                ply, ref nodes, cancellationToken);
+        
         var score = int.MinValue;
 
         foreach (var move in MoveGenerator.GetLegalMoves(position))
@@ -81,5 +85,69 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         }
         
         return score;
+    }
+    
+    private static int Quiescence(
+        Position position,
+        TState state,
+        int ply,
+        int alpha,
+        int beta,
+        ref long nodes,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        nodes++;
+
+        var positionState = position.State;
+
+        if (positionState == PositionState.Checkmate)
+            return -MateScore + ply;
+
+        if (positionState == PositionState.Stalemate)
+            return 0;
+
+        var inCheck = positionState == PositionState.InCheck;
+
+        var bestScore = -Infinity;
+
+        if (!inCheck)
+        {
+            bestScore = TEvaluator.Evaluate(position, state);
+
+            if (bestScore >= beta)
+                return bestScore;
+
+            alpha = Math.Max(alpha, bestScore);
+        }
+
+        var filter = inCheck
+            ? MoveFilter.All
+            : MoveFilter.Captures;
+
+        foreach (var move in MoveGenerator.GetLegalMoves(position, null, filter))
+        {
+            var nextState = TEvaluator.Update(position, state, move);
+            var nextPosition = position.MakeMove(move);
+
+            var score = -Quiescence(
+                nextPosition,
+                nextState,
+                ply + 1,
+                -beta,
+                -alpha,
+                ref nodes,
+                cancellationToken);
+
+            bestScore = Math.Max(bestScore, score);
+
+            if (score >= beta)
+                return score;
+
+            alpha = Math.Max(alpha, score);
+        }
+
+        return bestScore;
     }
 }

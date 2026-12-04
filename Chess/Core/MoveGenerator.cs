@@ -66,15 +66,15 @@ public static class MoveGenerator
         (Slide.NorthWest, 1, -1)
     ];
 
-    public static IEnumerable<Move> GetLegalMoves(Position position, PieceType? pieceType = null)
+    public static IEnumerable<Move> GetLegalMoves(Position position, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
     {
-        foreach (var move in GetPseudoMoves(position, pieceType, MoveFilter.Captures))
+        foreach (var move in GetPseudoMoves(position, pieceType, filter & MoveFilter.Captures))
         {
             var newPosition = position.MakeMove(move);
             if (!IsSquareAttacked(newPosition.Board, newPosition.OpposingKingSquare, newPosition.SideToMove))
                 yield return move;
         }
-        foreach (var move in GetPseudoMoves(position, pieceType, MoveFilter.Quiet))
+        foreach (var move in GetPseudoMoves(position, pieceType, filter & MoveFilter.Quiet))
         {
             var newPosition = position.MakeMove(move);
             if (!IsSquareAttacked(newPosition.Board, newPosition.OpposingKingSquare, newPosition.SideToMove))
