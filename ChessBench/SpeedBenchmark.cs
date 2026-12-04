@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Chess.Core;
 using Chess.Core.Notation;
 using Chess.Engine;
-using Chess.Engine.V2;
+using Chess.Engine.Evaluators;
 
 namespace ChessBench;
 
@@ -71,10 +71,10 @@ public class SpeedBenchmark
 
     public void WarmUp()
     {
-        for (var i = 0; i<Positions.Count; i++)
+        foreach (var fen in Positions)
         {
-            var position = Fen.Parse(Positions[i]); 
-            var (duration, nodes) = Test(position);
+            var position = Fen.Parse(fen); 
+            _ = Test(position);
         }
     }
     
@@ -97,10 +97,10 @@ public class SpeedBenchmark
 
     private (TimeSpan Duration, SearchResult result) Test(Position position)
     {
-        var engine = new ChessEngine(false);
+        var engine = new ChessEngine<MaterialEvaluator>();
         
         var start = Stopwatch.GetTimestamp();
-        var result = engine.FindBestMove(position, 7);
+        var result = engine.FindBestMove(position, 4);
         var duration = Stopwatch.GetElapsedTime(start);
         return (duration, result);
     }

@@ -2,9 +2,9 @@ using System;
 using Chess.Core;
 using Chess.Extensions;
 
-namespace Chess.Engine.V2;
+namespace Chess.Engine.Evaluators;
 
-public static class PositionEvaluator
+public readonly struct MaterialEvaluator : IPositionEvaluator
 {
     private static ReadOnlySpan<int> Weights => [0, -900, -500, -330, -320, -100, 100, 320, 330, 500, 900, 0];
     
