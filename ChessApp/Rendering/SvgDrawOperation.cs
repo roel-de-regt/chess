@@ -7,7 +7,7 @@ using SkiaSharp;
 
 namespace ChessApp.Rendering;
 
-public class PieceDrawOperation(SKPicture picture, Rect bounds)
+public class SvgDrawOperation(SKPicture picture, Rect bounds)
     : ICustomDrawOperation
 {
     public Rect Bounds => bounds;

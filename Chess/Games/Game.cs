@@ -22,4 +22,9 @@ public sealed class Game
     public List<string> Comments { get; } = [];
 
     public GameResult Result { get; set; } = GameResult.Unfinished;
+
+    public event EventHandler? Changed;
+
+    /// <summary>Signals edits to the game's public comment or annotation lists.</summary>
+    public void NotifyChanged() => Changed?.Invoke(this, EventArgs.Empty);
 }

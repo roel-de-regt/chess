@@ -11,6 +11,17 @@ namespace ChessApp.Controls;
 
 public class StaticBoardControl : Panel
 {
+    public static readonly StyledProperty<bool> IsFlippedProperty =
+        AvaloniaProperty.Register<StaticBoardControl, bool>(nameof(IsFlipped));
+
+    static StaticBoardControl() => AffectsArrange<StaticBoardControl>(IsFlippedProperty);
+
+    public bool IsFlipped
+    {
+        get => GetValue(IsFlippedProperty);
+        set => SetValue(IsFlippedProperty, value);
+    }
+
     private Move? _lastMove;
     private bool _kingIsInCheck;
     private BoardGeometry? _geometry;
@@ -18,6 +29,7 @@ public class StaticBoardControl : Panel
     private readonly BoardLayer _boardLayer = new() { IsHitTestVisible = false };
     private readonly HighlightLayer _highlightLayer = new() { IsHitTestVisible = false };
     private readonly PositionLayer _positionLayer = new() { IsHitTestVisible = false };
+    private readonly MarkerLayer _markerLayer = new();
 
     private readonly List<Highlight> _highlights = new();
 
@@ -27,15 +39,25 @@ public class StaticBoardControl : Panel
         Children.Add(_boardLayer);
         Children.Add(_highlightLayer);
         Children.Add(_positionLayer);
+        Children.Add(_markerLayer);
     }
     
     public virtual void Display(Position position, Move? lastMove)
     {
         Position = position;
         _lastMove = lastMove;
-        _kingIsInCheck = MoveGenerator.IsSquareAttacked(position.Board, position.KingSquare, position.SideToMove.Opponent);
+        var state = position.State;
+        _kingIsInCheck = state is PositionState.InCheck or PositionState.Checkmate;
         _positionLayer.SetPosition(position);
         RefreshHighlights();
+        _markerLayer.Show(state switch
+        {
+            PositionState.Checkmate =>
+                [new(position.OpposingKingSquare, MarkerType.Crown), new(position.KingSquare, MarkerType.Flag)],
+            PositionState.Stalemate =>
+                [new(position.KingSquare, MarkerType.Equal), new(position.OpposingKingSquare, MarkerType.Equal)],
+            _ => []
+        });
     }
 
     protected Position Position { get; private set; } = null!;
@@ -47,6 +69,7 @@ public class StaticBoardControl : Panel
         _boardLayer.SetGeometry(geometry);
         _positionLayer.SetGeometry(geometry);
         _highlightLayer.SetGeometry(geometry);
+        _markerLayer.SetGeometry(geometry);
     }
     
     protected override Size ArrangeOverride(Size finalSize)
@@ -59,9 +82,9 @@ public class StaticBoardControl : Panel
             boardSize,
             boardSize);
 
-        if (_geometry?.BoardBounds != bounds)
+        if (_geometry?.BoardBounds != bounds || _geometry.IsFlipped != IsFlipped)
         {
-            _geometry = new BoardGeometry(bounds);
+            _geometry = new BoardGeometry(bounds, IsFlipped);
             OnGeometryChanged(_geometry);
         }
 

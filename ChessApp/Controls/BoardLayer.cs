@@ -26,8 +26,8 @@ public sealed class BoardLayer : Control
         var fontSize = squareBounds.Height * 0.15;
         _horLabelMargin = fontSize / 2;
         _vertLabelMargin = fontSize / 4;
-        _vertLabels = SetupLabels('1', fontSize, false);
-        _horLabels = SetupLabels('a', fontSize, true);
+        _vertLabels = SetupLabels('1', fontSize, geometry.IsFlipped);
+        _horLabels = SetupLabels('a', fontSize, !geometry.IsFlipped);
         
         InvalidateVisual();
     }
@@ -45,7 +45,7 @@ public sealed class BoardLayer : Control
             context.DrawRectangle(brush, null, bounds);
         }
 
-        foreach (var square in Square.AllInRank(0))
+        foreach (var square in Square.AllInRank(geometry.IsFlipped ? 7 : 0))
         {
             var formattedText = _horLabels[square.File];
             var rect = geometry.GetBounds(square);
@@ -54,7 +54,7 @@ public sealed class BoardLayer : Control
             context.DrawText(formattedText, new Point(x, y));
         }
 
-        foreach (var square in Square.AllInFile(7))
+        foreach (var square in Square.AllInFile(geometry.IsFlipped ? 0 : 7))
         {
             var formattedText = _vertLabels[square.Rank];
             var rect = geometry.GetBounds(square);

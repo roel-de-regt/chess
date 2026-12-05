@@ -34,7 +34,6 @@ public sealed class PromotionLayer : Control
     public event Action? PromotionCancelled;
 
     private Move _promotionMove;
-    private BoardPoint _topLeft = null!;
     private BoardPoint? _hoverPoint;
     
     public PromotionLayer()
@@ -52,15 +51,15 @@ public sealed class PromotionLayer : Control
     {
         if (_geometry is null) throw new InvalidOperationException();
         
+        _promotionMove = promotionMove;
         var to = promotionMove.To;
         _pieces.Clear();
         if (to.Rank == 0)
         {
-            _pieces.Add(new (MoveType.PromoteKnight, Pictures.BlackKnight));
-            _pieces.Add(new(MoveType.PromoteBishop, Pictures.BlackBishop));
-            _pieces.Add(new (MoveType.PromoteRook, Pictures.BlackRook));
             _pieces.Add(new (MoveType.PromoteQueen, Pictures.BlackQueen));
-            _topLeft = new (to.File + 0.1, 3.3);
+            _pieces.Add(new (MoveType.PromoteRook, Pictures.BlackRook));
+            _pieces.Add(new(MoveType.PromoteBishop, Pictures.BlackBishop));
+            _pieces.Add(new (MoveType.PromoteKnight, Pictures.BlackKnight));
         }
         else
         {
@@ -68,10 +67,10 @@ public sealed class PromotionLayer : Control
             _pieces.Add(new (MoveType.PromoteRook, Pictures.WhiteRook));
             _pieces.Add(new(MoveType.PromoteBishop, Pictures.WhiteBishop));
             _pieces.Add(new (MoveType.PromoteKnight, Pictures.WhiteKnight));
-            _topLeft = new(to.File + 0.1, 7.9);
         }
+        if (!IsTopRank())
+            _pieces.Reverse();
         
-        _promotionMove = promotionMove;
         _hoverPoint = hoverPoint;
         IsVisible = true;
     }
@@ -111,8 +110,11 @@ public sealed class PromotionLayer : Control
         if (_geometry is not { } geometry) return;
 
         var (width, height) = _geometry.SquareSize;
-        var topLeft = _geometry.ToPoint(_topLeft);
-        var outerBounds = new Rect(topLeft, new Size(0.8 * width, 0.8 * 4 * height));
+        var target = _geometry.GetBounds(_promotionMove.To);
+        var menuHeight = 3.2 * height;
+        var top = IsTopRank() ? target.Top + 0.1 * height : target.Bottom - 0.1 * height - menuHeight;
+        var topLeft = new Point(target.Left + 0.1 * width, top);
+        var outerBounds = new Rect(topLeft, new Size(0.8 * width, menuHeight));
         
         var radius = width * 0.1;
         var borderWidth = width * 0.06;
@@ -137,9 +139,11 @@ public sealed class PromotionLayer : Control
                 _bounds.Add(bounds);
                 if (bounds.Contains(hoverPoint))
                     context.DrawRectangle(HoverBrush, null, bounds);
-                context.Custom(new PieceDrawOperation(piece.Picture, bounds));
+                context.Custom(new SvgDrawOperation(piece.Picture, bounds));
                 bounds = new Rect(new Point(bounds.X, bounds.Y + pieceSize.Height), pieceSize);
             }
         }
     }
+
+    private bool IsTopRank() => _promotionMove.To.Rank == (_geometry.IsFlipped ? 0 : 7);
 }

@@ -24,24 +24,60 @@ public partial class MainWindow : Window
         WhitePlayer = PlayerType.Human,
         BlackPlayer = PlayerType.Computer
     };
+    private readonly NativeMenuItem _playWhiteMenuItem = new()
+    {
+        Header = "Play White",
+        ToggleType = MenuItemToggleType.Radio
+    };
+    private readonly NativeMenuItem _playBlackMenuItem = new()
+    {
+        Header = "Play Black",
+        ToggleType = MenuItemToggleType.Radio
+    };
     private readonly NativeMenuItem _undoMoveMenuItem = new()
     {
         Header = "Undo Move",
         Gesture = new KeyGesture(Key.Z, KeyModifiers.Meta)
     };
+    private readonly NativeMenuItem _redoMoveMenuItem = new()
+    {
+        Header = "Redo Move",
+        Gesture = new KeyGesture(Key.Z, KeyModifiers.Meta | KeyModifiers.Shift)
+    };
     private IStorageFile? _saveFile;
     private string? _suggestedFileName;
     private bool _fileActionInProgress;
+    private GamePosition? _livePosition;
 
     public MainWindow()
     {
         InitializeComponent();
-        var gameMenu = (NativeMenuItem)NativeMenu.GetMenu(this)!.Items[0];
-        gameMenu.Menu!.Items.Insert(1, _undoMoveMenuItem);
-        _undoMoveMenuItem.Click += (_, _) => _controller.UndoMove();
+        var moveMenu = new NativeMenuItem
+        {
+            Header = "Move",
+            Menu = new NativeMenu { Items = { _undoMoveMenuItem, _redoMoveMenuItem } }
+        };
+        var optionsMenu = new NativeMenuItem
+        {
+            Header = "Options",
+            Menu = new NativeMenu { Items = { _playWhiteMenuItem, _playBlackMenuItem } }
+        };
+        var menu = NativeMenu.GetMenu(this)!;
+        menu.Items.Insert(1, moveMenu);
+        menu.Items.Insert(2, optionsMenu);
+        _playWhiteMenuItem.Click += async (_, _) => await RunTurnsAsync(() => _controller.SetHumanSideAsync(Side.White));
+        _playBlackMenuItem.Click += async (_, _) => await RunTurnsAsync(() => _controller.SetHumanSideAsync(Side.Black));
+        _undoMoveMenuItem.Click += (_, _) => NavigateGame(_controller.UndoMove);
+        _redoMoveMenuItem.Click += (_, _) => NavigateGame(_controller.RedoMove);
 
-        _controller.StateChanged += (_, _) => DisplayPosition();
-        DisplayPosition();
+        GameNotation.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == Controls.GameNotationControl.CurrentPositionProperty && GameNotation.IsVisible)
+                DisplayBoard();
+        };
+        GameNotation.PositionSelected += (_, position) => _controller.ResumeAfterComputerMove(position);
+        _controller.StateChanged += (_, _) => SyncGame();
+        SyncGame();
         ChessBoard.MoveRequested += OnMoveRequested;
         Closed += (_, _) =>
         {
@@ -159,13 +195,76 @@ public partial class MainWindow : Window
         return RunTurnsAsync(() => _controller.LoadGameAsync(game));
     }
 
-    private void DisplayPosition()
+    private void GameNotation_Click(object? sender, EventArgs e)
     {
+        var item = (NativeMenuItem)sender!;
+        GameNotation.IsVisible = item.IsChecked = !GameNotation.IsVisible;
+        if (GameNotation.IsVisible)
+            GameNotation.CurrentPosition = _controller.CurrentPosition;
+
+        UpdateGameLayout();
+        DisplayBoard();
+    }
+
+    private void GameLayout_SizeChanged(object? sender, SizeChangedEventArgs e)
+        => UpdateGameLayout();
+
+    private void UpdateGameLayout()
+    {
+        var columns = GameLayout.ColumnDefinitions;
+        if (GameNotation.IsVisible)
+        {
+            var size = GameLayout.Bounds.Size;
+            var notationWidth = Math.Min(240, size.Width * 0.4);
+            var boardSide = Math.Min(size.Height, size.Width - notationWidth);
+            ChessBoard.Height = boardSide;
+            columns[0].Width = columns[3].Width = GridLength.Star;
+            columns[1].Width = new GridLength(boardSide);
+            columns[2].Width = new GridLength(Math.Min(360, size.Width - boardSide));
+        }
+        else
+        {
+            ChessBoard.Height = double.NaN;
+            columns[0].Width = columns[2].Width = columns[3].Width = new GridLength(0);
+            columns[1].Width = GridLength.Star;
+        }
+    }
+
+    private void SyncGame()
+    {
+        _playWhiteMenuItem.IsChecked = _controller.WhitePlayer == PlayerType.Human;
+        _playBlackMenuItem.IsChecked = _controller.BlackPlayer == PlayerType.Human;
+        ChessBoard.IsFlipped = _playBlackMenuItem.IsChecked;
+
+        var followLive = !GameNotation.IsVisible ||
+                         !ReferenceEquals(GameNotation.Game, _controller.Game) ||
+                         ReferenceEquals(GameNotation.CurrentPosition, _livePosition);
+
+        _livePosition = _controller.CurrentPosition;
+        GameNotation.Game = _controller.Game;
+        if (followLive)
+            GameNotation.CurrentPosition = _livePosition;
+
+        DisplayBoard();
+    }
+
+    private void NavigateGame(Action navigate)
+    {
+        navigate();
+        GameNotation.CurrentPosition = _controller.CurrentPosition;
+    }
+
+    private void DisplayBoard()
+    {
+        var position = GameNotation.IsVisible
+            ? GameNotation.CurrentPosition ?? _controller.CurrentPosition
+            : _controller.CurrentPosition;
+        var isLive = ReferenceEquals(position, _controller.CurrentPosition);
         _undoMoveMenuItem.IsEnabled = _controller.CanUndoMove;
-        var position = _controller.CurrentPosition;
+        _redoMoveMenuItem.IsEnabled = _controller.CanRedoMove;
         ChessBoard.Display(position.Position, position.IncomingMove?.Move);
-        ChessBoard.IsWaitingForComputer = _controller.IsThinking;
-        ChessBoard.IsHitTestVisible = _controller.IsThinking || _controller.CanHumanMove;
+        ChessBoard.IsWaitingForComputer = isLive && _controller.IsThinking;
+        ChessBoard.IsHitTestVisible = isLive && (_controller.IsThinking || _controller.CanHumanMove);
     }
 
     private async void OnMoveRequested(object? sender, Move move)

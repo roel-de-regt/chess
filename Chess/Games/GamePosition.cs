@@ -33,7 +33,10 @@ public sealed class GamePosition
     public GameMove AddContinuation(Move move)
     {
         if (Continuation is not null) throw new InvalidOperationException();
-        return Continuation = new GameMove(this, move);
+        var continuation = new GameMove(this, move);
+        Continuation = continuation;
+        Game.NotifyChanged();
+        return continuation;
     }
 
     public GameMove AddAlternative(Move move)
@@ -41,12 +44,67 @@ public sealed class GamePosition
         if (Continuation is null) throw new InvalidOperationException();
         var alternative = new GameMove(this, move);
         _alternatives.Add(alternative);
+        Game.NotifyChanged();
         return alternative;
     }
 
-    internal void RemoveContinuation()
+    internal GameMove PlayContinuation(Move move)
     {
+        if (Continuation is not { } previous)
+            return AddContinuation(move);
+
+        if (previous.Move == move)
+            return previous;
+
+        var existing = _alternatives.Find(alternative => alternative.Move == move);
+        if (existing is not null)
+        {
+            PromoteAlternative(existing);
+        }
+        else
+        {
+            existing = new GameMove(this, move);
+            _alternatives.Add(previous);
+            Continuation = existing;
+        }
+
+        Game.NotifyChanged();
+        return existing;
+    }
+
+    public void RemoveContinuation()
+    {
+        if (Continuation is null) return;
         Continuation = null;
         _alternatives.Clear();
+        Game.NotifyChanged();
+    }
+
+    public bool RemoveAlternative(GameMove move)
+    {
+        if (!_alternatives.Remove(move)) return false;
+        Game.NotifyChanged();
+        return true;
+    }
+
+    public bool ReorderAlternative(GameMove move, int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _alternatives.Count);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        var previousIndex = _alternatives.IndexOf(move);
+        if (previousIndex < 0 || previousIndex == index) return false;
+        _alternatives.RemoveAt(previousIndex);
+        _alternatives.Insert(index, move);
+        Game.NotifyChanged();
+        return true;
+    }
+
+    internal bool PromoteAlternative(GameMove move)
+    {
+        var index = _alternatives.IndexOf(move);
+        if (index < 0 || Continuation is not { } previous) return false;
+        _alternatives[index] = previous;
+        Continuation = move;
+        return true;
     }
 }

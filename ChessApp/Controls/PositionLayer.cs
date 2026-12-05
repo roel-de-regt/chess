@@ -109,7 +109,7 @@ public sealed class PositionLayer : Control
             var size = geometry.SquareSize;
             var point = geometry.ToPoint(occupiedSquare.Point);
             var bounds = new Rect(point.X - size.Height / 2, point.Y - size.Width / 2, size.Width, size.Height);
-            context.Custom(new PieceDrawOperation(picture, bounds));
+            context.Custom(new SvgDrawOperation(picture, bounds));
         }
     }
     

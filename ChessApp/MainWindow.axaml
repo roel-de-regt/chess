@@ -6,7 +6,8 @@
         xmlns:controls="clr-namespace:ChessApp.Controls"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="ChessApp.MainWindow"
-        Title="My Chess">
+        Title="My Chess"
+        Icon="avares://ChessApp/assets/app/pawn.ico">
     
     <NativeMenu.Menu>
         <NativeMenu>
@@ -31,12 +32,23 @@
                                     Click="SaveGameAs_Click"/>
                 </NativeMenu>
             </NativeMenuItem>
+            <NativeMenuItem Header="View">
+                <NativeMenu>
+                    <NativeMenuItem Header="Game Notation"
+                                    ToggleType="CheckBox"
+                                    Click="GameNotation_Click"/>
+                </NativeMenu>
+            </NativeMenuItem>
         </NativeMenu>
     </NativeMenu.Menu>
 
-    <controls:InteractiveBoardControl
-        HorizontalAlignment="Stretch"
-        VerticalAlignment="Stretch"
-        Name="ChessBoard"/>
+    <DockPanel>
+        <NativeMenuBar DockPanel.Dock="Top"/>
+        <Grid x:Name="GameLayout" ColumnDefinitions="0,*,0,0" SizeChanged="GameLayout_SizeChanged">
+            <controls:InteractiveBoardControl x:Name="ChessBoard" Grid.Column="1"/>
+            <controls:GameNotationControl x:Name="GameNotation" Grid.Column="2"
+                                          Margin="8,0,0,0" IsVisible="False"/>
+        </Grid>
+    </DockPanel>
     
 </Window>

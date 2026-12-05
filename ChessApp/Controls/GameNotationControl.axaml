@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ChessApp.Controls.GameNotationControl"
+             Focusable="True"
+             FontSize="14">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="NotationNumberForeground" Color="#262626" />
+                    <SolidColorBrush x:Key="NotationNumberBackground" Color="#E4E4E4" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="NotationNumberForeground" Color="#F5F5F5" />
+                    <SolidColorBrush x:Key="NotationNumberBackground" Color="#414141" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Button.notationMove">
+            <Setter Property="Padding" Value="5,2" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.notationMove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.notationMove.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.notationMain">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="WrapPanel.notationVariation">
+            <Setter Property="Background" Value="#353535" />
+        </Style>
+        <Style Selector="Button.notationVariationMove">
+            <Setter Property="Foreground" Value="#F0F0F0" />
+        </Style>
+        <Style Selector="Button.notationVariationMove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#505050" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.notationVariationMove.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.notationNumber">
+            <Setter Property="Foreground" Value="{DynamicResource NotationNumberForeground}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Margin" Value="2,2,6,2" />
+        </Style>
+        <Style Selector="Border.notationNumberGutter">
+            <Setter Property="Background" Value="{DynamicResource NotationNumberBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+        <Style Selector="TextBlock.notationComment">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="Button.notationNavigation">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="*,Auto,Auto">
+        <ScrollViewer x:Name="NotationScroll" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="NotationBlocks" Margin="2" />
+        </ScrollViewer>
+        <ContentControl x:Name="NotationEditor" Grid.Row="1" />
+        <Grid Grid.Row="2" ColumnDefinitions="3*,5*,5*,3*" Margin="2,4,2,2" ColumnSpacing="4">
+            <Button x:Name="FirstButton" Classes="notationNavigation"
+                    AutomationProperties.Name="First position" ToolTip.Tip="First position (Home)">
+                <PathIcon Width="15" Height="15" Data="M0,0 H2 V14 H0 Z M2,7 L9,0 V14 Z M9,7 L16,0 V14 Z" />
+            </Button>
+            <Button x:Name="PreviousButton" Classes="notationNavigation" Grid.Column="1"
+                    AutomationProperties.Name="Previous move" ToolTip.Tip="Previous move (Left)">
+                <PathIcon Width="20" Height="20" Data="M13,0 L16,3 L9,10 L16,17 L13,20 L3,10 Z" />
+            </Button>
+            <Button x:Name="NextButton" Classes="notationNavigation" Grid.Column="2"
+                    AutomationProperties.Name="Next move" ToolTip.Tip="Next move (Right)">
+                <PathIcon Width="20" Height="20" Data="M7,0 L17,10 L7,20 L4,17 L11,10 L4,3 Z" />
+            </Button>
+            <Button x:Name="LastButton" Classes="notationNavigation" Grid.Column="3"
+                    AutomationProperties.Name="Last position" ToolTip.Tip="Last position (End)">
+                <PathIcon Width="15" Height="15" Data="M16,0 H14 V14 H16 Z M14,7 L7,0 V14 Z M7,7 L0,0 V14 Z" />
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>
