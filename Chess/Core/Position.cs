@@ -14,8 +14,20 @@ public enum PositionState
     Stalemate
 }
 
-public sealed class Position
+[Flags]
+public enum CastlingRights : int
 {
+    None = 0,
+    WhiteKingSide = 1,
+    WhiteQueenSide = 2,
+    BlackKingSide = 4,
+    BlackQueenSide = 8,
+    WhiteMask = WhiteKingSide | WhiteQueenSide,
+    BlackMask = BlackKingSide | BlackQueenSide
+}
+
+public sealed class Position
+{ 
     private readonly Board _board;
     private PositionState? _state;
     
@@ -24,20 +36,48 @@ public sealed class Position
     // "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     // "8/1P6/7k/8/8/K7/6p1/8 w - - 0 1"
     
-    public Position(Board board)
+    public Position(
+        Board board, 
+        Side sideToMove, 
+        CastlingRights castlingRights, 
+        Square? enPassantSquare,
+        int moveNumber, 
+        int halfMoveCount)
     {
         _board = board;
+        SideToMove = sideToMove;
+        CastlingRights = castlingRights;
+        EnPassantSquare = enPassantSquare;
+        MoveNumber = moveNumber;
+        HalfMoveCount = halfMoveCount;
+        Hash = ZobristHash.Hash(this);
     }
 
-    //public required Board Board { get; init; }
-    public required Side SideToMove { get; init; }
-    public required int MoveNumber { get; init; }
-    public required int HalfMoveCount { get; init; }
-    public required bool WhiteKingSideCastleAllowed { get; init; }
-    public required bool WhiteQueenSideCastleAllowed { get; init; }
-    public required bool BlackKingSideCastleAllowed { get; init; }
-    public required bool BlackQueenSideCastleAllowed { get; init; }
-    public Square? EnPassantSquare { get; init; }
+    private Position(Position oldPosition, Move move)
+    {
+        var pieceMoving = oldPosition.Board[move.From];
+        if (move.IsNone || pieceMoving.IsEmpty || pieceMoving.Side != oldPosition.SideToMove)
+            throw new InvalidOperationException();
+
+        _board = UpdateBoard(oldPosition.Board, oldPosition.SideToMove, move);
+        SideToMove = oldPosition.SideToMove.Opponent;
+        CastlingRights = CalculateCastlingAllowed(oldPosition.CastlingRights, pieceMoving, move);
+        EnPassantSquare = CalculateEnPassantSquare(move);
+        MoveNumber = CalculateMoveNumber(oldPosition.MoveNumber, oldPosition.SideToMove);
+        HalfMoveCount = CalculateHalfMoveCount(oldPosition.HalfMoveCount, pieceMoving, move);
+        Hash = ZobristHash.Hash(oldPosition, move, this);
+    }
+
+    public ulong Hash { get; }
+    public Side SideToMove { get; }
+    public int MoveNumber { get; }
+    public int HalfMoveCount { get; }
+    public CastlingRights CastlingRights { get; }
+    public bool WhiteKingSideCastleAllowed  => (CastlingRights & CastlingRights.WhiteKingSide) != 0;
+    public bool WhiteQueenSideCastleAllowed => (CastlingRights & CastlingRights.WhiteQueenSide) != 0;
+    public bool BlackKingSideCastleAllowed  => (CastlingRights & CastlingRights.BlackKingSide) != 0;
+    public bool BlackQueenSideCastleAllowed => (CastlingRights & CastlingRights.BlackQueenSide) != 0;
+    public Square? EnPassantSquare { get; }
     
     public Square KingSquare => SideToMove.IsWhite ? _board.WhiteKingSquare : _board.BlackKingSquare;
     public Square OpposingKingSquare => SideToMove.IsWhite ? _board.BlackKingSquare : _board.WhiteKingSquare;
@@ -50,34 +90,13 @@ public sealed class Position
     
     public IEnumerable<(Square, Piece)> GetPieces()
         => _board.GetPieces();
-    
+
     public Position MakeMove(Move move)
+        => new(this, move);
+
+    private static Board UpdateBoard(Board board, Side sideToMove, Move move)
     {
-        var pieceMoving = _board[move.From];
-        if (move.IsNone || pieceMoving.IsEmpty || pieceMoving.Side != SideToMove) throw new InvalidOperationException();
-
-        var (whiteKingSideCastleAllowed, whiteQueenSideCastleAllowed) = 
-            CalculateCastleAllowed(Side.White, pieceMoving, move);
-
-        var (blackKingSideCastleAllowed, blackQueenSideCastleAllowed) =
-            CalculateCastleAllowed(Side.Black, pieceMoving, move);
-        
-        return new Position(UpdateBoard(move))
-        {
-            SideToMove = SideToMove.Opponent,
-            MoveNumber = CalculateMoveNumber(),
-            HalfMoveCount = CalculateHalfMoveCount(pieceMoving, move),
-            WhiteKingSideCastleAllowed = whiteKingSideCastleAllowed,
-            WhiteQueenSideCastleAllowed = whiteQueenSideCastleAllowed,
-            BlackKingSideCastleAllowed = blackKingSideCastleAllowed,
-            BlackQueenSideCastleAllowed = blackQueenSideCastleAllowed,
-            EnPassantSquare = CalculateEnPassantSquare(move)
-        };
-    }
-
-    private Board UpdateBoard(Move move)
-    {
-        Board nextBoard = _board;
+        Board nextBoard = board;
         
         var from = move.From;
         var to = move.To;
@@ -98,7 +117,7 @@ public sealed class Position
                 break;
             case var _ when move.IsPromotion:
                 nextBoard.RemovePiece(from);
-                nextBoard[to] = Piece.Create(SideToMove, move.Promotion);
+                nextBoard[to] = Piece.Create(sideToMove, move.Promotion);
                 break;
             default:
                 nextBoard.MovePiece(from, to);
@@ -108,54 +127,49 @@ public sealed class Position
         return nextBoard;
     }
     
-    private int CalculateMoveNumber()
-        => MoveNumber + (SideToMove == Side.Black ? 1 : 0);
+    private static int CalculateMoveNumber(int moveNumber, Side sideToMove)
+        => moveNumber + (sideToMove.IsBlack ? 1 : 0);
 
-    private int CalculateHalfMoveCount(Piece pieceMoving, Move move)
+    private static int CalculateHalfMoveCount(int halfMoveCount, Piece pieceMoving, Move move)
     {
         if (!move.IsCapture && pieceMoving.Type != PieceType.Pawn)
-            return HalfMoveCount + 1;
+            return halfMoveCount + 1;
         else
             return 0;
     }
 
-    private (bool KingSide, bool QueenSide) CalculateCastleAllowed(Side side, Piece pieceMoving, Move move)
+    private static CastlingRights CalculateCastlingAllowed(CastlingRights rights, Piece pieceMoving, Move move)
     {
-        var kingSideCastleAllowed = side.IsWhite ? WhiteKingSideCastleAllowed : BlackKingSideCastleAllowed;
-        var queenSideCastleAllowed = side.IsWhite ? WhiteQueenSideCastleAllowed : BlackQueenSideCastleAllowed;
+        if (rights == CastlingRights.None) 
+            return rights;
 
-        if (!kingSideCastleAllowed && !queenSideCastleAllowed)
-            return (false, false);
+        var side = pieceMoving.Side;
 
-        var rank = side.IsWhite ? 0 : 7;
-        
-        if (side == pieceMoving.Side)
+        if (move.From.Rank == (side.IsWhite ? 0 : 7))
         {
             switch (pieceMoving.Type)
             {
                 case PieceType.King:
-                    kingSideCastleAllowed = false;
-                    queenSideCastleAllowed = false;
+                    rights &= ~(side.IsWhite ? CastlingRights.WhiteMask : CastlingRights.BlackMask);
                     break;
-                case PieceType.Rook when move.From.File == 0 && move.From.Rank == rank:
-                    queenSideCastleAllowed = false;
-                    break;
-                case PieceType.Rook when move.From.File == 7 && move.From.Rank == rank:
-                    kingSideCastleAllowed = false;
+                case PieceType.Rook:
+                    if (move.From.File == 0)
+                        rights &= ~(side.IsWhite ? CastlingRights.WhiteQueenSide : CastlingRights.BlackQueenSide);
+                    else if (move.From.File == 7)
+                        rights &= ~(side.IsWhite ? CastlingRights.WhiteKingSide : CastlingRights.BlackKingSide);
                     break;
             }
         }
-        else
+
+        if (move.IsCapture && move.To.Rank == (side.IsWhite ? 7 : 0))
         {
-            if (move.To.Rank == rank)
-            {
-                if (move.To.File == 0)
-                    queenSideCastleAllowed = false;
-                else if (move.To.File == 7)
-                    kingSideCastleAllowed = false;
-            }
+            if (move.To.File == 0)
+                rights &= ~(side.IsBlack ? CastlingRights.WhiteQueenSide : CastlingRights.BlackQueenSide);
+            else if (move.To.File == 7)
+                rights &= ~(side.IsBlack ? CastlingRights.WhiteKingSide : CastlingRights.BlackKingSide);
         }
-        return (kingSideCastleAllowed, queenSideCastleAllowed);
+
+        return rights;
     }
 
     private static Square? CalculateEnPassantSquare(Move move)

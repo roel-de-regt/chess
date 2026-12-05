@@ -19,26 +19,27 @@ public static class Fen
             throw new FormatException("Invalid FEN: expected exactly one king per side.");
 
         var side = ParseSide(fenArgs[1]);
+
         var castling = fenArgs[2];
         ValidateCastling(board, castling);
-        var enPassant = ParseSquare(fenArgs[3]);
-        if (enPassant is { } target)
+        var castlingRights =
+            (castling.Contains('K') ? CastlingRights.WhiteKingSide : CastlingRights.None) |
+            (castling.Contains('Q') ? CastlingRights.WhiteQueenSide : CastlingRights.None) |
+            (castling.Contains('k') ? CastlingRights.BlackKingSide : CastlingRights.None) |
+            (castling.Contains('q') ? CastlingRights.BlackQueenSide : CastlingRights.None);
+        
+        var enPassantSquare = ParseSquare(fenArgs[3]);
+        if (enPassantSquare is { } target)
             ValidateEnPassant(board, side, target);
-
-        return new Position(board)
-        {
-            SideToMove = side,
-
-            WhiteKingSideCastleAllowed = castling.Contains('K'),
-            WhiteQueenSideCastleAllowed = castling.Contains('Q'),
-            BlackKingSideCastleAllowed = castling.Contains('k'),
-            BlackQueenSideCastleAllowed = castling.Contains('q'),
-
-            EnPassantSquare = enPassant,
-            HalfMoveCount = int.Parse(fenArgs[4], CultureInfo.InvariantCulture),
-            MoveNumber = int.Parse(fenArgs[5], CultureInfo.InvariantCulture)
-        };
-    }
+        
+        return new Position(
+            board,
+            side,
+            castlingRights,
+            enPassantSquare,
+            int.Parse(fenArgs[5], CultureInfo.InvariantCulture),
+            int.Parse(fenArgs[4], CultureInfo.InvariantCulture));
+     }
     
     public static string Format(Position position)
     {
