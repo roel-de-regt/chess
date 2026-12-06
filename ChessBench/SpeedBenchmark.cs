@@ -82,18 +82,22 @@ public class SpeedBenchmark
     {
         var totalDuration = TimeSpan.Zero;
         var totalNodes = 0L;
-
+        var totalQuiescenceNodes = 0L;
+        
         for (var i = 0; i<Positions.Count; i++)
         {
             var position = Fen.Parse(Positions[i]); 
             var (duration, result) = Test(position);
+            var statistics = result.Statistics;
             totalDuration += duration;
-            totalNodes += result.Nodes;
+            totalNodes += statistics.Nodes;
+            totalQuiescenceNodes += statistics.QuiescenceNodes;
+            
             var san = result.BestMove is { } move ? San.Format(position, move) : "(none)";
-            Console.WriteLine($"{i+1}/{Positions.Count}: {san} {result.Nodes} nodes in {duration.TotalMilliseconds} ms");
+            Console.WriteLine($"{i+1}/{Positions.Count}: {san} {statistics.Nodes} nodes and {statistics.QuiescenceNodes} quiescence nodes to a depth of {statistics.MaxPly} ply in {duration.TotalMilliseconds} ms");
         }
         
-        Console.WriteLine($"Analyzed {totalNodes} nodes in {totalDuration.TotalSeconds} sec");
+        Console.WriteLine($"Analyzed {totalNodes} nodes and {totalQuiescenceNodes} quiescence nodes in {totalDuration.TotalSeconds} sec");
     }
 
     private (TimeSpan Duration, SearchResult result) Test(Position position)

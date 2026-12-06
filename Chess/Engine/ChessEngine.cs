@@ -14,9 +14,9 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
     
     public SearchResult FindBestMove(Position position, int depth, CancellationToken cancellationToken = default)
     {
+        var statistics = new EngineStatistics();
         Move? bestMove = null;
         var bestScore = int.MinValue;
-        var nodes = 0L;
         
         var alpha = -Infinity;
         var beta = Infinity;
@@ -28,7 +28,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
             var nextState = TEvaluator.Update(position, state, move);
             var nextPosition = position.MakeMove(move);
             var score = -Search(nextPosition, nextState, depth - 1, 1, -beta, -alpha,
-                ref nodes, cancellationToken);
+                statistics, cancellationToken);
             Debug.WriteLine($"{move.From} {move.To} {score} {alpha}");
             if (score > bestScore)
             {
@@ -47,13 +47,13 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
                 }
             }
         }
-        return new SearchResult(bestMove, bestScore, nodes);
+        return new SearchResult(bestMove, bestScore, statistics);
     }
 
-    private static int Search(Position position, TState state, int depth, int ply, int alpha, int beta, ref long nodes, CancellationToken cancellationToken)
+    private static int Search(Position position, TState state, int depth, int ply, int alpha, int beta, EngineStatistics statistics, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        nodes++;
+        statistics.Nodes++;
         
         switch (position.State)
         {
@@ -63,14 +63,9 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
                 return 0;
         }
         
-        // if (depth == 0)
-        // {
-        //     return TEvaluator.Evaluate(position, state);
-        // }
         if (depth == 0)
             return Quiescence(
-                position, state, alpha, beta,
-                ply, ref nodes, cancellationToken);
+                position, state, ply, alpha, beta, statistics, cancellationToken);
         
         var score = int.MinValue;
 
@@ -78,7 +73,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         {
             var nextState = TEvaluator.Update(position, state, move);
             var nextPosition = position.MakeMove(move);
-            score = int.Max(score, -Search(nextPosition, nextState, depth - 1, ply + 1, -beta, -alpha, ref nodes, cancellationToken));
+            score = int.Max(score, -Search(nextPosition, nextState, depth - 1, ply + 1, -beta, -alpha, statistics, cancellationToken));
             alpha = Math.Max(alpha, score);
             if (alpha >= beta)
                 break;
@@ -93,12 +88,14 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         int ply,
         int alpha,
         int beta,
-        ref long nodes,
+        EngineStatistics statistics,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        nodes++;
+        statistics.QuiescenceNodes++;
+        if (ply > statistics.MaxPly)
+            statistics.MaxPly = ply;
 
         var positionState = position.State;
 
@@ -137,7 +134,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
                 ply + 1,
                 -beta,
                 -alpha,
-                ref nodes,
+                statistics,
                 cancellationToken);
 
             bestScore = Math.Max(bestScore, score);
