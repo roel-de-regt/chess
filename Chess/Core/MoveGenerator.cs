@@ -66,15 +66,15 @@ public static class MoveGenerator
         (Slide.NorthWest, 1, -1)
     ];
 
-    public static IEnumerable<Move> GetLegalMoves(Position position, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
+    public static IEnumerable<Move> GetLegalMoves(Position position, Square? fromFilter = null, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
     {
-        foreach (var move in GetPseudoMoves(position, pieceType, filter & MoveFilter.Captures))
+        foreach (var move in GetPseudoMoves(position, fromFilter, pieceType, filter & MoveFilter.Captures))
         {
             var newPosition = position.MakeMove(move);
             if (!IsSquareAttacked(newPosition.Board, newPosition.OpposingKingSquare, newPosition.SideToMove))
                 yield return move;
         }
-        foreach (var move in GetPseudoMoves(position, pieceType, filter & MoveFilter.Quiet))
+        foreach (var move in GetPseudoMoves(position, fromFilter, pieceType, filter & MoveFilter.Quiet))
         {
             var newPosition = position.MakeMove(move);
             if (!IsSquareAttacked(newPosition.Board, newPosition.OpposingKingSquare, newPosition.SideToMove))
@@ -82,41 +82,50 @@ public static class MoveGenerator
         }
     }
 
-    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
+    public static IEnumerable<Move> GetPseudoMoves(Position position, Square? fromFilter, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
     {
+        if (fromFilter is { } square)
+        {
+            var piece = position[square];
+            if (piece == Piece.Empty || piece.Side != position.SideToMove)
+                yield break;
+            if (pieceType is { } t && t != piece.Type)
+                yield break;
+            pieceType = piece.Type;
+        }
         if (pieceType is null || pieceType.Value == PieceType.Pawn)
         {
-            foreach (var move in PawnMoveGenerator.GetPseudoMoves(position, filter))
+            foreach (var move in PawnMoveGenerator.GetPseudoMoves(position, fromFilter, filter))
                 yield return move;
         }
 
         if (pieceType is null || pieceType.Value == PieceType.Knight)
         {
-            foreach (var move in KnightMoveGenerator.GetPseudeMoves(position, filter))
+            foreach (var move in KnightMoveGenerator.GetPseudeMoves(position, fromFilter, filter))
                 yield return move;
         }
 
         if (pieceType is null || pieceType.Value == PieceType.Bishop)
         {
-            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Bishop, filter))
+            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Bishop, fromFilter, filter))
                 yield return move;
         }
 
         if (pieceType is null || pieceType.Value == PieceType.Rook)
         {
-            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Rook, filter))
+            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Rook, fromFilter, filter))
                 yield return move;
         }
 
         if (pieceType is null || pieceType.Value == PieceType.Queen)
         {
-            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Queen, filter))
+            foreach (var move in SlidingMoveGenerator.GetPseudoMoves(position, PieceType.Queen, fromFilter, filter))
                 yield return move;
         }
 
         if (pieceType is null || pieceType.Value == PieceType.King)
         {
-            foreach (var move in KingMoveGenerator.GetPseudeMoves(position, filter))
+            foreach (var move in KingMoveGenerator.GetPseudeMoves(position, fromFilter, filter))
                 yield return move;
         }
     }

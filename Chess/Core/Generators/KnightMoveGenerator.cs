@@ -59,7 +59,7 @@ public class KnightMoveGenerator
         0x0010A00000000000UL, 0x0020400000000000UL
     ];
 
-    public static IEnumerable<Move> GetPseudeMoves(Position position, MoveFilter filter)
+    public static IEnumerable<Move> GetPseudeMoves(Position position, Square? fromFilter, MoveFilter filter)
     {
         ref readonly var board = ref position.Board;
         var black = position.SideToMove.IsBlack;
@@ -67,6 +67,9 @@ public class KnightMoveGenerator
         // find the pawns and our own pieces which would block its moves
 
         var knights = position.Board.GetPieceMask(black ? Piece.BlackKnight : Piece.WhiteKnight);
+        if (fromFilter.HasValue)
+            knights &= (ulong)fromFilter.Value;
+        
         var opponents = black ? board.WhiteMask : board.BlackMask;
         var targets = (filter & MoveFilter.All) switch
         {

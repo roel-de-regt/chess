@@ -64,7 +64,7 @@ public static class KingMoveGenerator
         0xA0E0000000000000UL, 0x40C0000000000000UL,
     ];
 
-    public static IEnumerable<Move> GetPseudeMoves(Position position, MoveFilter filter)
+    public static IEnumerable<Move> GetPseudeMoves(Position position, Square? fromFilter, MoveFilter filter)
     {
         ref readonly var board = ref position.Board;
         var black = position.SideToMove.IsBlack;
@@ -72,6 +72,9 @@ public static class KingMoveGenerator
         // find the pawns and our own pieces which would block its moves
 
         var square = black ? board.BlackKingSquare : board.WhiteKingSquare;
+        if (fromFilter is { } fromSquare && square != fromSquare)
+            yield break;
+        
         var opponents = black ? board.WhiteMask : board.BlackMask;
         var targets = (filter & MoveFilter.All) switch
         {

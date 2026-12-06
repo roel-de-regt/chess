@@ -13,13 +13,15 @@ public static class PawnMoveGenerator
     private const ulong Rank2 = 0x000000000000FF00UL;
     private const ulong Rank5 = 0x000000FF00000000UL;
     
-    public static IEnumerable<Move> GetPseudoMoves(Position position, MoveFilter filter)
+    public static IEnumerable<Move> GetPseudoMoves(Position position, Square? fromFilter, MoveFilter filter)
     {
         ref readonly var board = ref position.Board;
         var black = position.SideToMove == Side.Black;
 
         var pawns = position.Board.GetPieceMask(
             black ? Piece.BlackPawn : Piece.WhitePawn);
+        if (fromFilter.HasValue)
+            pawns &= (ulong)fromFilter.Value;
 
         var friends = black
             ? position.Board.BlackMask

@@ -132,7 +132,7 @@ public static partial class San
 
         Move? result = null;
         
-        foreach (var move in MoveGenerator.GetLegalMoves(position, pieceType))
+        foreach (var move in MoveGenerator.GetLegalMoves(position, pieceType: pieceType))
         {
             if (move.To != to) continue;
             if (fromRank >= 0 && fromRank != move.From.Rank) continue;
@@ -151,7 +151,7 @@ public static partial class San
 
     private static Move ParseCastle(Position position, MoveType moveType)
     {
-        foreach (var move in MoveGenerator.GetLegalMoves(position, PieceType.King))
+        foreach (var move in MoveGenerator.GetLegalMoves(position, pieceType: PieceType.King))
         {
             if (move.Type == moveType)
                 return move;
@@ -205,7 +205,7 @@ public static partial class San
     
         // generate the legal moves of the specified piece type
 
-        foreach (var other in MoveGenerator.GetLegalMoves(position, pieceType))
+        foreach (var other in MoveGenerator.GetLegalMoves(position, pieceType: pieceType))
         {
             if (other.To != move.To) continue;
             if (other.From == move.From) continue;

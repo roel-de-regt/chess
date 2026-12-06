@@ -30,20 +30,22 @@ public static class SlidingMoveGenerator
         new(Slide.SouthWest, -9, ~(Rank1 | FileA))
     ];
 
-    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType pieceType, MoveFilter filter)
+    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType pieceType, Square? fromFilter, MoveFilter filter)
         => pieceType switch
         {
-            PieceType.Bishop => GetPseudoMoves(position, PieceType.Bishop, Slide.Diagonal, filter),
-            PieceType.Rook => GetPseudoMoves(position, PieceType.Rook, Slide.Orthogonal, filter),
-            PieceType.Queen => GetPseudoMoves(position, PieceType.Queen, Slide.Orthogonal | Slide.Diagonal, filter),
+            PieceType.Bishop => GetPseudoMoves(position, PieceType.Bishop, Slide.Diagonal, fromFilter, filter),
+            PieceType.Rook => GetPseudoMoves(position, PieceType.Rook, Slide.Orthogonal, fromFilter, filter),
+            PieceType.Queen => GetPseudoMoves(position, PieceType.Queen, Slide.Orthogonal | Slide.Diagonal, fromFilter, filter),
             _ => throw new InvalidOperationException()
         };
 
-    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType type, Slide slide, MoveFilter filter)
+    public static IEnumerable<Move> GetPseudoMoves(Position position, PieceType type, Slide slide, Square? fromFilter, MoveFilter filter)
     {
         var black = position.SideToMove.IsBlack;
         var pieces = position.Board.GetPieceMask(Piece.Create(position.SideToMove, type));
-
+        if (fromFilter.HasValue)
+            pieces &= (ulong)fromFilter.Value;
+        
         var friends = position.Board.WhiteMask;
         var opponents = position.Board.BlackMask;
         if (black)
