@@ -8,26 +8,44 @@ public readonly record struct Move
     private const int TypeMask = 0xF000;
     private const int CaptureMask = 0x4000;
     private const int PromotionMask = 0x8000;
+    private const uint PieceTypeMask = 0xF;
+    private const int PieceMovingShift = 16;
+    private const int PieceCapturedShift = 20;
 
-    private readonly ushort _value;
+    private readonly uint _value;
 
     public Move(Square from, Square to, MoveType type = MoveType.Quiet)
     {
-        _value = (ushort)(from.Index | (to.Index << 6) | ((int)type << 12));
+        _value = (uint)(from.Index | (to.Index << 6) | ((int)type << 12));
     }
 
-    private Move(ushort value)
+    private Move(uint value)
     {
         _value = value;
     }
 
     public static Move None => default;
-    public bool IsNone => _value == 0;
-    public ushort Value => _value;
+    public bool IsNone => Compact == 0;
+    public uint Value => _value;
+    public ushort Compact => unchecked((ushort)_value);
 
-    public Square From => new(_value & SquareMask);
-    public Square To => new((_value >> 6) & SquareMask);
-    public MoveType Type => (MoveType)(_value >> 12);
+    public Square From => new((int)(_value & SquareMask));
+    public Square To => new((int)((_value >> 6) & SquareMask));
+    public MoveType Type => (MoveType)((_value & TypeMask) >> 12);
+
+    public PieceType PieceMoving
+    {
+        get => (PieceType)((_value >> PieceMovingShift) & PieceTypeMask);
+        init => _value = (_value & ~(PieceTypeMask << PieceMovingShift)) |
+                         (((uint)value & PieceTypeMask) << PieceMovingShift);
+    }
+
+    public PieceType PieceCaptured
+    {
+        get => (PieceType)((_value >> PieceCapturedShift) & PieceTypeMask);
+        init => _value = (_value & ~(PieceTypeMask << PieceCapturedShift)) |
+                         (((uint)value & PieceTypeMask) << PieceCapturedShift);
+    }
 
     public bool IsCapture => (_value & CaptureMask) != 0;
     public bool IsPromotion => (_value & PromotionMask) != 0;
@@ -49,9 +67,11 @@ public readonly record struct Move
             _ => throw new InvalidOperationException()
         };
 
-    public static Move FromValue(ushort value) => new(value);
+    public static Move FromValue(uint value) => new(value);
 
-    public override int GetHashCode() => _value;
+    // Piece metadata is optional, including on moves restored from the transposition table.
+    public bool Equals(Move other) => Compact == other.Compact;
+    public override int GetHashCode() => Compact;
 
     public override string ToString()
     {

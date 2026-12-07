@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using Chess.Core;
+using Chess.Extensions;
 
 namespace Chess.Engine;
 
@@ -279,6 +280,12 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
             return false;
 
         preferredMove = entry.BestMove;
+        if (!preferredMove.IsNone)
+        {
+            var piece = position[preferredMove.From];
+            if (!piece.IsEmpty)
+                preferredMove = preferredMove with { PieceMoving = piece.Type };
+        }
 
         if (entry.Depth < depth)
             return false;

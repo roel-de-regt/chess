@@ -77,14 +77,20 @@ public struct Board : IEquatable<Board>
     // moves a piece, assuming the square being moved is not empty
     
     public void MovePiece(Square from, Square to)
+        => MovePiece(from, to, FindIndex((ulong)from));
+
+    internal void MovePiece(Square from, Square to, Piece piece)
+        => MovePiece(from, to, ToIndex(piece));
+
+    private void MovePiece(Square from, Square to, int index)
     {
         var fromMask = (ulong)from;
         var toMask = (ulong)to;
 
         Debug.Assert(fromMask != toMask);
         
-        var index = FindIndex(fromMask);
         Debug.Assert(index >= 0);
+        Debug.Assert((_bitboards[index] & fromMask) != 0);
 
         var capturedIndex = FindIndex(toMask);
         if (capturedIndex >= 0)
@@ -102,11 +108,18 @@ public struct Board : IEquatable<Board>
 
     public void RemovePiece(Square square)
     {
-        var mask = (ulong)square;
-
-        var index = FindIndex(mask);
+        var index = FindIndex((ulong)square);
         if (index < 0) return;
 
+        RemovePiece(square, index);
+    }
+
+    internal void RemovePiece(Square square, Piece piece)
+        => RemovePiece(square, ToIndex(piece));
+
+    private void RemovePiece(Square square, int index)
+    {
+        var mask = (ulong)square;
         _bitboards[index] &= ~mask;
         GetOccupancyRef(ref this, index) &= ~mask;
     }

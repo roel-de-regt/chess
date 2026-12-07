@@ -92,7 +92,7 @@ public static class KingMoveGenerator
         {
             var toIndex = BitOperations.TrailingZeroCount(toMask);
             var type = (opponents & (1UL << toIndex)) != 0 ? MoveType.Capture : MoveType.Quiet;
-            yield return new(square, toIndex, type);
+            yield return new(square, toIndex, type) { PieceMoving = PieceType.King };
             toMask &= toMask - 1;
         }
 
@@ -127,13 +127,13 @@ public static class KingMoveGenerator
         if (kingSideCastle &&
             !MoveGenerator.IsSquareAttacked(in position.Board, square + 1, opponent))
         {
-            yield return new(square, square + 2, MoveType.KingSideCastling);
+            yield return new(square, square + 2, MoveType.KingSideCastling) { PieceMoving = PieceType.King };
         }
 
         if (queenSideCastle &&
             !MoveGenerator.IsSquareAttacked(in position.Board, square - 1, opponent))
         {
-            yield return new(square, square - 2, MoveType.QueenSideCastling);
+            yield return new(square, square - 2, MoveType.QueenSideCastling) { PieceMoving = PieceType.King };
         }
     }
 

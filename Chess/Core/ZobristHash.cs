@@ -36,6 +36,9 @@ public static class ZobristHash
     }
 
     public static ulong Hash(Position oldPosition, Move move, Position newPosition)
+        => Hash(oldPosition, move, newPosition, oldPosition.GetMovingPiece(move));
+
+    internal static ulong Hash(Position oldPosition, Move move, Position newPosition, Piece pieceMoving)
     {
         var hash = oldPosition.Hash;
         
@@ -45,7 +48,7 @@ public static class ZobristHash
         
         // update the piece being moved
 
-        var pieceIndex = Board.ToIndex(oldPosition[move.From]);
+        var pieceIndex = Board.ToIndex(pieceMoving);
         hash ^= PieceKeys[((int)move.From) * 12 + pieceIndex];
 
         if (move.IsPromotion)

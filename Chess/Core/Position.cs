@@ -55,17 +55,21 @@ public sealed class Position
 
     private Position(Position oldPosition, Move move)
     {
-        var pieceMoving = oldPosition.Board[move.From];
-        if (move.IsNone || pieceMoving.IsEmpty || pieceMoving.Side != oldPosition.SideToMove)
+        if (move.IsNone || move.PieceMoving > PieceType.King)
             throw new InvalidOperationException();
 
-        _board = UpdateBoard(oldPosition.Board, oldPosition.SideToMove, move);
+        var pieceMoving = oldPosition.GetMovingPiece(move);
+        if (pieceMoving.IsEmpty || pieceMoving.Side != oldPosition.SideToMove ||
+            (oldPosition.Board.GetPieceMask(pieceMoving) & (ulong)move.From) == 0)
+            throw new InvalidOperationException();
+
+        _board = UpdateBoard(oldPosition.Board, oldPosition.SideToMove, move, pieceMoving);
         SideToMove = oldPosition.SideToMove.Opponent;
         CastlingRights = CalculateCastlingAllowed(oldPosition.CastlingRights, pieceMoving, move);
         EnPassantSquare = CalculateEnPassantSquare(move);
         MoveNumber = CalculateMoveNumber(oldPosition.MoveNumber, oldPosition.SideToMove);
         HalfMoveCount = CalculateHalfMoveCount(oldPosition.HalfMoveCount, pieceMoving, move);
-        Hash = ZobristHash.Hash(oldPosition, move, this);
+        Hash = ZobristHash.Hash(oldPosition, move, this, pieceMoving);
     }
 
     public ulong Hash { get; }
@@ -84,6 +88,10 @@ public sealed class Position
 
     public Piece this[Square square] => _board[square];
 
+    internal Piece GetMovingPiece(Move move) => move.PieceMoving == PieceType.None
+        ? _board[move.From]
+        : Piece.Create(SideToMove, move.PieceMoving);
+
     public ref readonly Board Board => ref _board;
 
     public PositionState State => _state ?? CalculateState();
@@ -94,7 +102,7 @@ public sealed class Position
     public Position MakeMove(Move move)
         => new(this, move);
 
-    private static Board UpdateBoard(Board board, Side sideToMove, Move move)
+    private static Board UpdateBoard(Board board, Side sideToMove, Move move, Piece pieceMoving)
     {
         Board nextBoard = board;
         
@@ -104,23 +112,23 @@ public sealed class Position
         switch (move.Type)
         {
             case MoveType.EnPassant:
-                nextBoard.MovePiece(from, to);
+                nextBoard.MovePiece(from, to, pieceMoving);
                 nextBoard.RemovePiece(new Square(to.File, from.Rank));
                 break;
             case MoveType.KingSideCastling:
-                nextBoard.MovePiece(from, to);
+                nextBoard.MovePiece(from, to, pieceMoving);
                 nextBoard.MovePiece(new Square(7, to.Rank), new Square(to.File - 1, to.Rank));
                 break;
             case MoveType.QueenSideCastling:
-                nextBoard.MovePiece(from, to);
+                nextBoard.MovePiece(from, to, pieceMoving);
                 nextBoard.MovePiece(new Square(0, to.Rank), new Square(to.File + 1, to.Rank));
                 break;
             case var _ when move.IsPromotion:
-                nextBoard.RemovePiece(from);
+                nextBoard.RemovePiece(from, pieceMoving);
                 nextBoard[to] = Piece.Create(sideToMove, move.Promotion);
                 break;
             default:
-                nextBoard.MovePiece(from, to);
+                nextBoard.MovePiece(from, to, pieceMoving);
                 break;
         }
 

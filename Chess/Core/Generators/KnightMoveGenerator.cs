@@ -90,7 +90,7 @@ public class KnightMoveGenerator
             {
                 var toIndex = BitOperations.TrailingZeroCount(toMask);
                 var type = (opponents & (1UL << toIndex)) != 0 ? MoveType.Capture : MoveType.Quiet;
-                yield return new(fromIndex, toIndex, type);
+                yield return new(fromIndex, toIndex, type) { PieceMoving = PieceType.Knight };
                 toMask &= toMask - 1;
             }
             

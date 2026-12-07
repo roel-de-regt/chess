@@ -135,14 +135,14 @@ public static class PawnMoveGenerator
             // normalized coordinates.
             if (toIndex >= 56)
             {
-                yield return new(from, to, MoveType.PromoteQueen | type);
-                yield return new(from, to, MoveType.PromoteRook | type);
-                yield return new(from, to, MoveType.PromoteBishop | type);
-                yield return new(from, to, MoveType.PromoteKnight | type);
+                yield return new(from, to, MoveType.PromoteQueen | type) { PieceMoving = PieceType.Pawn };
+                yield return new(from, to, MoveType.PromoteRook | type) { PieceMoving = PieceType.Pawn };
+                yield return new(from, to, MoveType.PromoteBishop | type) { PieceMoving = PieceType.Pawn };
+                yield return new(from, to, MoveType.PromoteKnight | type) { PieceMoving = PieceType.Pawn };
             }
             else
             {
-                yield return new Move(from, to, type);
+                yield return new Move(from, to, type) { PieceMoving = PieceType.Pawn };
             }
 
             // Remove the lowest set bit.

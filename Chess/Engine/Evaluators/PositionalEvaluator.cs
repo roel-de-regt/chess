@@ -151,7 +151,7 @@ public readonly struct PositionalEvaluator : IPositionEvaluator<PositionalState>
     {
         var (middlegame, endgame, phase) = state;
 
-        var piece = position.Board[move.From];
+        var piece = position.GetMovingPiece(move);
         ref readonly var weight = ref PositionalWeights[Board.ToIndex(piece)];
 
         if (move.IsPromotion)

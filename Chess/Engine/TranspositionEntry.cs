@@ -14,9 +14,15 @@ public struct TranspositionEntry
 {
     public ulong Hash;
     public int Score;
-    public Move BestMove;
+    private ushort _bestMove;
     public byte Depth;
     private byte _metadata;
+
+    public Move BestMove
+    {
+        readonly get => Move.FromValue(_bestMove);
+        set => _bestMove = value.Compact;
+    }
     
     public BoundType Bound
     {

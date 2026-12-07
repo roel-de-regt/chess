@@ -45,7 +45,7 @@ public static partial class San
 
         // get the piece that is being moved
 
-        var piece = position.Board.GetPiece(move.From);
+        var pieceType = position.GetMovingPiece(move).Type;
         
         // create a span in which we'll build the san
 
@@ -53,8 +53,8 @@ public static partial class San
         
         // get the piece symbol, capture, target square and suffix
 
-        san.Append(GetSymbol(piece.Type));
-        san.Append(Disambiguate(position, piece.Type, move));
+        san.Append(GetSymbol(pieceType));
+        san.Append(Disambiguate(position, pieceType, move));
         if (move.IsCapture) san.Append('x');
         san.Append(move.To.ToString());
         san.Append(GetPromotionSuffix(move));
