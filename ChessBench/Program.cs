@@ -9,6 +9,8 @@ benchmark.WarmUp();
 //benchmark.Run();
 var gameBenchmark = new GameBenchmark();
 gameBenchmark.Run();
+Console.WriteLine("Run 2");
+gameBenchmark.Run();
 
 // var position = Position.Initial;
 // var move = new Move(new Square(4, 1), new Square(4, 3), MoveType.DoublePush);

@@ -8,7 +8,7 @@
 | V2.2    | Incremental evaluation        |     306,947 |    125.02 | 102.73x |
 | V2.3    | 16-bit Move                   |     306,947 |    114.72 | 111.95x |
 | V3.0    | Tapered positional evaluation |     543,908 |    202.40 |  63.45x |
-| V3.1    | Quiescence search (buggy)      |  20,587,100 | 13,768.43 |   0.93x |
+| V3.1    | Quiescence search (buggy)     |  20,587,100 | 13,768.43 |   0.93x |
 | V3.1.1  | Corrected quiescence search   |   4,643,721 |  2,720.15 |   4.72x |
 | V3.2    | Transposition table           |   4,308,640 |  2,618.17 |   4.91x |
 | V3.3    | Preferred move ordering       |   4,304,605 |  2,741.44 |   4.68x |
@@ -38,3 +38,8 @@ Game benchmarks
 | V3.4.1  | New engine per move       |     6 |     9,873,745 |       56,554,091 |  66,427,836 | 48,441.04 |
 | V3.4.2  | Persistent TT with aging  |     6 |     9,297,098 |       54,002,448 |  63,299,546 | 44,607.97 |
 | V3.4.3  | Four-entry buckets        |     6 |     8,234,868 |       47,911,269 |  56,146,137 | 41,386.62 |
+| V3.4.4  | Eight-entry buckets       |     6 |     7,739,865 |       44,509,939 |  52,249,804 | 39,087.80 |
+| V3.4.5  | 32 MiB table              |     6 |     7,633,464 |       43,623,707 |  51,257,171 | 38,798.11 |
+| V3.4.6  | 64 MiB table              |     6 |     7,242,363 |       38,402,378 |  45,644,741 | 34,477.48 |
+| V3.5    | Iterative deepening       |     6 |     4,610,677 |       17,362,984 |  21,973,661 | 15,828.24 |
+| V3.5.1  | Root ordering & mate exit |     6 |     3,279,126 |        9,606,704 |  12,885,830 |  9,368.18 |

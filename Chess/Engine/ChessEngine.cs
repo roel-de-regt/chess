@@ -15,13 +15,32 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
     private const int MateThreshold = MateScore - 1000;
     
     private TranspositionTable _table = new();
-    
-    public SearchResult FindBestMove(Position position, int depth, CancellationToken cancellationToken = default)
+
+    public event Action<int, EngineStatistics>? OnSearchProgress;
+
+    public SearchResult FindBestMove(Position position, int maxDepth, CancellationToken cancellationToken = default)
+    {
+        var preferredMove = Move.None;
+        SearchResult result = default;
+        EngineStatistics statistics = new();
+        for (var depth = 1; depth <= maxDepth; depth++)
+        {
+            result = FindBestMove(position, depth, preferredMove, cancellationToken);
+            preferredMove = result.BestMove;
+            OnSearchProgress?.Invoke(depth, result.Statistics);
+            statistics.Nodes += result.Statistics.Nodes;
+            statistics.QuiescenceNodes += result.Statistics.QuiescenceNodes;
+            statistics.MaxPly = Math.Max(statistics.MaxPly, result.Statistics.MaxPly);
+        }
+        return result;
+    }
+
+    public SearchResult FindBestMove(Position position, int depth, Move preferredMove, CancellationToken cancellationToken = default)
     {
         _table.NextGeneration();
         
         var statistics = new EngineStatistics();
-        Move? bestMove = null;
+        Move bestMove = Move.None;
         var bestScore = int.MinValue;
         
         var alpha = -Infinity;
@@ -29,7 +48,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         var count = 1;
         
         var state = TEvaluator.Initialize(position);
-        foreach (var move in MoveGenerator.GetLegalMoves(position))
+        foreach (var move in GetLegalMoves(position, preferredMove))
         {
             var nextState = TEvaluator.Update(position, state, move);
             var nextPosition = position.MakeMove(move);
@@ -40,6 +59,10 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
             {
                 bestScore = score;
                 bestMove = move;
+                if (score == MateScore - 1)
+                {
+                    break;
+                }
                 alpha = int.Max(alpha, bestScore - 1);
                 count = 1;
             }

@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/Docs/">
+    <File Path="Docs/Benchmarks.md" />
+    <File Path="Docs/Quiescence.md" />
+  </Folder>
   <Project Path="Chess/Chess.csproj" />
   <Project Path="ChessApp/ChessApp.csproj" />
   <Project Path="ChessBench/ChessBench.csproj" />

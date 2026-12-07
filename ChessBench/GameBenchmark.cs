@@ -36,8 +36,16 @@ public class GameBenchmark
     {
         Console.WriteLine("Running game benchmark");
         var engine = new ChessEngine<PositionalEvaluator, PositionalState>();
+        engine.OnSearchProgress += (depth, statistics) =>
+        {
+            Console.WriteLine($"    {statistics.Nodes} nodes, {statistics.QuiescenceNodes} quiescence nodes, {statistics.MaxPly} ply");
+        };
+
         var position = _game.InitialPosition;
         var total = TimeSpan.Zero;
+        //while (position.Continuation?.To.Continuation is not null)
+        //    position = position.Continuation.To;
+
         while (position.Continuation is { } continuation)
         {
             if (position.Position.SideToMove.IsWhite)
@@ -57,7 +65,7 @@ public class GameBenchmark
         var elapsed = Stopwatch.GetElapsedTime(start);
 
         var stat = result.Statistics;
-        Console.WriteLine($"{position.MoveNumber}: {San.Format(position, result.BestMove!.Value)} {stat.Nodes} nodes, {stat.QuiescenceNodes} quiescence nodes, {stat.MaxPly} ply, {elapsed.TotalMilliseconds} ms");
+        Console.WriteLine($"{position.MoveNumber}: {San.Format(position, result.BestMove)} {stat.Nodes} nodes, {stat.QuiescenceNodes} quiescence nodes, {stat.MaxPly} ply, {elapsed.TotalMilliseconds} ms");
         return elapsed;
     }
 }

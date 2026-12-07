@@ -188,11 +188,11 @@ public sealed class GameController : IDisposable
                 var result = await Task.Run(() => new ChessEngine<PositionalEvaluator, PositionalState>().FindBestMove(position, 6, token), token);
                 token.ThrowIfCancellationRequested();
 
-                if (result.BestMove is not { } move)
+                if (result.BestMove == Move.None)
                     throw new InvalidOperationException("The computer did not return a move for the current position.");
 
                 _redo.Clear();
-                ApplyMove(move);
+                ApplyMove(result.BestMove);
                 UpdateTurn();
             }
 
