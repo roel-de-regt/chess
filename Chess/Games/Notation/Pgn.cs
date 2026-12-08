@@ -7,6 +7,9 @@ namespace Chess.Games.Notation;
 
 public static class Pgn
 {
+    public static TimeControl ParseTimeControl(string value)
+        => PgnClock.ParseTimeControl(value);
+
     public static Game Parse(string pgn)
     {
         using var reader = new StringReader(pgn);

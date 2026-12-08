@@ -36,6 +36,33 @@ internal sealed class GameNotationLayout
         return san;
     }
 
+    internal static char? CaptureSymbol(GameMove move)
+    {
+        if (!move.Move.IsCapture)
+            return null;
+
+        var square = move.Move.IsEnPassant
+            ? new Square(move.Move.To.File, move.Move.From.Rank)
+            : move.Move.To;
+
+        return move.From.Position[square] switch
+        {
+            Piece.WhiteKing => '♚',
+            Piece.WhiteQueen => '♛',
+            Piece.WhiteRook => '♜',
+            Piece.WhiteBishop => '♝',
+            Piece.WhiteKnight => '♞',
+            Piece.WhitePawn => '♟',
+            Piece.BlackKing => '♔',
+            Piece.BlackQueen => '♕',
+            Piece.BlackRook => '♖',
+            Piece.BlackBishop => '♗',
+            Piece.BlackKnight => '♘',
+            Piece.BlackPawn => '♙',
+            _ => null
+        };
+    }
+
     public static IEnumerable<Block> Read(Game game)
     {
         foreach (var comment in game.Comments)

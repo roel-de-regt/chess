@@ -10,6 +10,8 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
     where TEvaluator : struct, IPositionEvaluator<TState>
     where TState : struct
 {
+    private const int DefaultSearchDepth = 8;
+    private const int StabilityScoreThreshold = 25;
     private const int Infinity = int.MaxValue;
     private const int MateScore = 100_000;
     private const int MateThreshold = MateScore - 1000;
@@ -17,6 +19,71 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
     private TranspositionTable _table = new();
 
     public event Action<int, EngineStatistics>? OnSearchProgress;
+
+    public SearchResult FindBestMove(Position position, TimeSpan softLimit, TimeSpan hardLimit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(softLimit, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(hardLimit, softLimit);
+        var timer = Stopwatch.StartNew();
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = FindBestMove(position, 1, Move.None, cancellationToken);
+        OnSearchProgress?.Invoke(1, result.Statistics);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var elapsed = timer.Elapsed;
+        if (result.BestMove.IsNone || elapsed >= softLimit || elapsed >= hardLimit)
+            return result;
+
+        using var searchCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var hardTimeRemaining = hardLimit - timer.Elapsed;
+        if (hardTimeRemaining <= TimeSpan.Zero)
+            return result;
+
+        // CancelAfter uses the system timer's unsigned millisecond range.
+        var maxTimerDelay = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+        if (hardLimit != TimeSpan.MaxValue)
+            searchCancellation.CancelAfter(hardTimeRemaining < maxTimerDelay ? hardTimeRemaining : maxTimerDelay);
+
+        try
+        {
+            // Keep the untimed depth and respect the byte-sized transposition depth.
+            var maxDepth = softLimit == TimeSpan.MaxValue ? DefaultSearchDepth : byte.MaxValue;
+            Span<int> previousScores = stackalloc int[2];
+            previousScores[1] = result.Score;
+            
+            var isStable = false;
+            for (var depth = 2; depth <= maxDepth; depth++)
+            {
+                elapsed = timer.Elapsed;
+                Debug.WriteLine($"{depth} {isStable} {elapsed} {softLimit} {hardLimit}");
+                if (elapsed >= hardLimit || (elapsed >= softLimit && isStable))
+                    break;
+
+                searchCancellation.Token.ThrowIfCancellationRequested();
+                result = FindBestMove(position, depth, result.BestMove, searchCancellation.Token);
+                searchCancellation.Token.ThrowIfCancellationRequested();
+                if (timer.Elapsed >= hardLimit)
+                    break;
+
+                if (depth > 3)
+                {
+                    isStable = Math.Abs(previousScores[0] - result.Score) < StabilityScoreThreshold;
+                }
+                previousScores[0] = previousScores[1];
+                previousScores[1] = result.Score;
+                OnSearchProgress?.Invoke(depth, result.Statistics);
+            }
+        }
+        catch (OperationCanceledException) when (searchCancellation.IsCancellationRequested)
+        {
+            // A hard timeout leaves the last completed iteration available.
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
+    }
 
     public SearchResult FindBestMove(Position position, int maxDepth, CancellationToken cancellationToken = default)
     {
@@ -45,7 +112,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         
         var alpha = -Infinity;
         var beta = Infinity;
-        var count = 1;
+        //var count = 1;
         
         var state = TEvaluator.Initialize(position);
         foreach (var move in MoveGenerator.GetOrderedLegalMoves(position, preferredMove))
@@ -63,18 +130,18 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
                 {
                     break;
                 }
-                alpha = int.Max(alpha, bestScore - 1);
-                count = 1;
+                alpha = int.Max(alpha, bestScore);
+                //count = 1;
             }
-            else if (score == bestScore)
-            {
-                Debug.WriteLine("Equal score");
-                if (Random.Shared.Next(++count) == 0)
-                {
-                    bestMove = move;
-                    Debug.WriteLine("Changed best move");                    
-                }
-            }
+            // else if (score == bestScore)
+            // {
+            //     Debug.WriteLine("Equal score");
+            //     if (Random.Shared.Next(++count) == 0)
+            //     {
+            //         bestMove = move;
+            //         Debug.WriteLine("Changed best move");                    
+            //     }
+            // }
         }
         return new SearchResult(bestMove, bestScore, statistics);
     }

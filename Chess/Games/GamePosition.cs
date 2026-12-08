@@ -30,6 +30,8 @@ public sealed class GamePosition
 
     public IReadOnlyList<GameMove> Alternatives => _alternatives;
 
+    public ClockState? ClockState { get; set; }
+
     public GameMove AddContinuation(Move move)
     {
         if (Continuation is not null) throw new InvalidOperationException();

@@ -14,6 +14,8 @@ public sealed class Game
     {
         InitialPosition = new GamePosition(this, initialPosition);
     }
+
+    public TimeControl TimeControl { get; init; } = new() { Mode = TimeControlMode.Unknown };
     
     public GamePosition InitialPosition { get; }
 

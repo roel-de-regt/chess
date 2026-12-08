@@ -36,14 +36,29 @@ public sealed class PgnReader
             ReadComments(comments);
         }
 
-        var game = new Game(ReadInitialPosition(tags));
+        var game = new Game(ReadInitialPosition(tags))
+        {
+            TimeControl = ReadTimeControl(tags)
+        };
         foreach (var (name, value) in tags)
             game.Tags.Add(name, value.Value!);
-        game.Comments.AddRange(comments);
+        foreach (var comment in comments)
+            AddComment(game.Comments, comment, game.InitialPosition);
 
         game.Result = ReadMoves(game);
         if (tags.TryGetValue("Result", out var result) && ParseResult(result) != game.Result)
             throw Error(result, "Result tag does not match the movetext result");
+
+        if (tags.TryGetValue("Termination", out var termination) &&
+            string.Equals(termination.Value, "time forfeit", StringComparison.OrdinalIgnoreCase))
+        {
+            game.Result = game.Result switch
+            {
+                GameResult.WhiteWins => GameResult.BlackLoosesOnTime,
+                GameResult.BlackWins => GameResult.WhiteLoosesOnTime,
+                _ => game.Result
+            };
+        }
 
         return game;
     }
@@ -73,7 +88,8 @@ public sealed class PgnReader
                     lastMove = lastMove is null && variations.Count != 0
                         ? position.AddAlternative(move)
                         : position.AddContinuation(move);
-                    lastMove.Comments.AddRange(variationComments);
+                    foreach (var comment in variationComments)
+                        AddComment(lastMove.Comments, comment, lastMove.To);
                     variationComments.Clear();
                     position = lastMove.To;
                     break;
@@ -98,7 +114,8 @@ public sealed class PgnReader
                 case PgnTokenType.Comment:
                     var comments = lastMove?.Comments ??
                         (variations.Count == 0 ? game.Comments : variationComments);
-                    comments.Add(token.Value!);
+                    AddComment(comments, token.Value!, lastMove?.To ??
+                        (variations.Count == 0 ? game.InitialPosition : null));
                     break;
 
                 case PgnTokenType.Annotation:
@@ -121,6 +138,34 @@ public sealed class PgnReader
                 default:
                     throw Error(token, $"Unexpected {token.Type} in movetext");
             }
+        }
+    }
+
+    private static void AddComment(List<string> comments, string comment, GamePosition? position)
+    {
+        if (position is null)
+        {
+            comments.Add(comment);
+            return;
+        }
+
+        var remaining = PgnClock.ReadComment(comment, position);
+        if (remaining.Length != 0 || comment.Length == 0)
+            comments.Add(remaining);
+    }
+
+    private static TimeControl ReadTimeControl(Dictionary<string, PgnToken> tags)
+    {
+        if (!tags.TryGetValue(PgnClock.TimeControlTag, out var token))
+            return new TimeControl { Mode = TimeControlMode.Unknown };
+
+        try
+        {
+            return PgnClock.ParseTimeControl(token.Value!);
+        }
+        catch (FormatException ex)
+        {
+            throw Error(token, $"Invalid TimeControl '{token.Value}' ({ex.Message})", ex);
         }
     }
 

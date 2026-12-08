@@ -4,6 +4,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -292,10 +293,19 @@ public partial class GameNotationControl : UserControl
     private Button CreateMove(GameMove move, string prefix, bool isMain)
     {
         var label = prefix + _layout.MoveText(move);
-        var button = new Button
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        if (GameNotationLayout.CaptureSymbol(move) is { } symbol)
         {
-            Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap }
-        };
+            text.Inlines!.Add(new Run(label + "\u00A0"));
+            text.Inlines.Add(new Run($"{symbol}\uFE0E") { FontSize = FontSize + 3 });
+            label += $" {symbol}";
+        }
+        else
+        {
+            text.Text = label;
+        }
+
+        var button = new Button { Content = text };
         AutomationProperties.SetName(button, label);
         button.Classes.Add("notationMove");
         button.Classes.Add(isMain ? "notationMain" : "notationVariationMove");

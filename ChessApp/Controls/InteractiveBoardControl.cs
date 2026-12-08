@@ -23,6 +23,7 @@ public class InteractiveBoardControl : StaticBoardControl
     private Square? _selectedSquare;
     private List<Move>? _possibleMoves;
     
+    public event EventHandler? PieceTouched;
     public event EventHandler<Move>? MoveRequested;
 
     public bool IsWaitingForComputer
@@ -46,10 +47,10 @@ public class InteractiveBoardControl : StaticBoardControl
         _pointerLayer.DragEnded += OnDragEnded;
     }
 
-    public override void Display(Position position, Move? lastMove)
+    public override void Display(Position position, Move? lastMove, Side? timedOutSide = null)
     {
         ResetInteraction();
-        base.Display(position, lastMove);
+        base.Display(position, lastMove, timedOutSide);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -118,6 +119,7 @@ public class InteractiveBoardControl : StaticBoardControl
         var piece = Position[square];
         if (piece.IsEmpty || piece.Side != Position.SideToMove) return false;
 
+        PieceTouched?.Invoke(this, EventArgs.Empty);
         _selectedSquare = square;
         _possibleMoves = MoveGenerator.GetLegalMoves(Position).Where(m => m.From == square).ToList();
         //var moveGenerator = new MoveGenerator(Position);

@@ -32,8 +32,8 @@ public sealed class PgnWriter
         var result = game.Result switch
         {
             GameResult.Unfinished => "*",
-            GameResult.WhiteWins => "1-0",
-            GameResult.BlackWins => "0-1",
+            GameResult.WhiteWins or GameResult.BlackLoosesOnTime => "1-0",
+            GameResult.BlackWins or GameResult.WhiteLoosesOnTime => "0-1",
             GameResult.Draw => "1/2-1/2",
             _ => throw new ArgumentOutOfRangeException(nameof(game), "Invalid game result.")
         };
@@ -45,6 +45,9 @@ public sealed class PgnWriter
 
         foreach (var comment in game.Comments)
             WriteComment(comment);
+
+        if (game.InitialPosition.ClockState is { } initialClock)
+            WriteComment(PgnClock.FormatClockState(game.InitialPosition, initialClock));
 
         if (game.InitialPosition.Continuation is { } first)
             WriteMoves(first);
@@ -58,6 +61,14 @@ public sealed class PgnWriter
     {
         var tags = new Dictionary<string, string>(game.Tags, StringComparer.Ordinal);
         tags["Result"] = result;
+        if (game.Result is GameResult.WhiteLoosesOnTime or GameResult.BlackLoosesOnTime)
+            tags["Termination"] = "time forfeit";
+        else if (game.Result != GameResult.Draw &&
+            string.Equals(tags.GetValueOrDefault("Termination"), "time forfeit", StringComparison.OrdinalIgnoreCase))
+            tags.Remove("Termination");
+        if (game.TimeControl.Mode != TimeControlMode.Unknown || game.TimeControl.Periods.Count != 0 ||
+            tags.ContainsKey(PgnClock.TimeControlTag))
+            tags[PgnClock.TimeControlTag] = PgnClock.FormatTimeControl(game.TimeControl);
 
         var fen = Fen.Format(game.InitialPosition.Position);
         if (fen != InitialFen || tags.ContainsKey("FEN") || tags.GetValueOrDefault("SetUp") == "1")
@@ -140,6 +151,9 @@ public sealed class PgnWriter
             foreach (var comment in move.Comments)
                 WriteComment(comment);
 
+            if (move.To.ClockState is { } clock)
+                WriteComment(PgnClock.FormatClockState(move.To, clock));
+
             // The first move of a variation shares its source with other alternatives.
             if (ReferenceEquals(move, move.From.Continuation) &&
                 StartVariation(move, 0, pendingVariations) is { } branch)
@@ -149,7 +163,7 @@ public sealed class PgnWriter
                 continue;
             }
 
-            startOfLine = move.Annotations.Count != 0 || move.Comments.Count != 0;
+            startOfLine = move.Annotations.Count != 0 || move.Comments.Count != 0 || move.To.ClockState is not null;
             move = move.To.Continuation;
         }
     }

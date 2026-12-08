@@ -17,10 +17,14 @@ public enum PlayerType
 
 public sealed class GameController : IDisposable
 {
-    private const int SearchDepth = 8;
     private ChessEngine<PositionalEvaluator, PositionalState>? _engine;
     private CancellationTokenSource? _search;
     private readonly Stack<(GamePosition Position, bool Browsing)> _redo = new();
+    private readonly Action<Action> _dispatchClockEvent;
+    private ChessClock? _clock;
+    private bool _clockHasStarted;
+    private bool _awaitingFirstTouch;
+    private bool _clockPaused;
     private bool _browsing;
     private PlayerType _whitePlayer;
     private PlayerType _blackPlayer;
@@ -31,7 +35,24 @@ public sealed class GameController : IDisposable
     public Game Game { get; private set; }
     public GamePosition CurrentPosition { get; private set; }
     public bool IsThinking { get; private set; }
-    public bool CanHumanMove => CurrentPlayer == PlayerType.Human &&
+    public ClockState? ClockState => _clock?.State;
+    public bool ClockHasStarted => _clockHasStarted;
+    public bool IsClockRunning => _clock?.IsRunning == true;
+    public bool IsClockPaused => _clockPaused;
+    public bool IsWaitingForFirstTouch => _awaitingFirstTouch;
+    public Side? TimedOutSide => _browsing ? null : Game.Result switch
+    {
+        GameResult.WhiteLoosesOnTime => Side.White,
+        GameResult.BlackLoosesOnTime => Side.Black,
+        _ => null
+    };
+    public bool ClockHasExpired => _clock?.HasExpired == true || TimedOutSide is not null;
+    public bool IsGameFinished => (!_browsing && Game.Result != GameResult.Unfinished) ||
+        CurrentPosition.Position.State is PositionState.Checkmate or PositionState.Stalemate;
+    public bool CanToggleClock => _clock is not null && !_awaitingFirstTouch && !ClockHasExpired && !IsGameFinished;
+
+    private bool CanPlayTimedTurn => _clock is null || IsClockRunning;
+    public bool CanHumanMove => (CanPlayTimedTurn || _awaitingFirstTouch) && CurrentPlayer == PlayerType.Human &&
         (_browsing
             ? CurrentPosition.Position.State is not (PositionState.Checkmate or PositionState.Stalemate)
             : Game.Result == GameResult.Unfinished);
@@ -39,6 +60,7 @@ public sealed class GameController : IDisposable
     public bool CanRedoMove => _redo.Count != 0 || CurrentPosition.Continuation is not null;
 
     public event EventHandler? StateChanged;
+    public event EventHandler? ClockTicked;
 
     private PlayerType CurrentPlayer => GetPlayer(CurrentPosition);
 
@@ -46,7 +68,14 @@ public sealed class GameController : IDisposable
         => position.Position.SideToMove == Side.White ? WhitePlayer : BlackPlayer;
 
     public GameController()
+        : this(action => action())
     {
+    }
+
+    public GameController(Action<Action> dispatchClockEvent)
+    {
+        ArgumentNullException.ThrowIfNull(dispatchClockEvent);
+        _dispatchClockEvent = dispatchClockEvent;
         Game = new Game();
         Game.Changed += OnGameChanged;
         CurrentPosition = Game.InitialPosition;
@@ -60,8 +89,7 @@ public sealed class GameController : IDisposable
             return Task.CompletedTask;
 
         CancelSearch();
-        _whitePlayer = whitePlayer;
-        _blackPlayer = blackPlayer;
+        SetPlayers(whitePlayer, blackPlayer);
         if (_browsing && CurrentPlayer == PlayerType.Computer && CurrentPosition.Continuation is { } reply)
         {
             _redo.Clear();
@@ -69,13 +97,31 @@ public sealed class GameController : IDisposable
             return Task.CompletedTask;
         }
 
+        if (_awaitingFirstTouch && CurrentPlayer == PlayerType.Computer)
+            StartClock();
         return ContinueTurnsAsync();
     }
 
+    private void SetPlayers(PlayerType white, PlayerType black)
+    {
+        _whitePlayer = white;
+        _blackPlayer = black;
+    }
+
     public Task LoadGameAsync(Game game)
+        => LoadGameAsync(game, null);
+
+    public Task LoadGameAsync(Game game, Side? humanSide)
     {
         ArgumentNullException.ThrowIfNull(game);
         CancelSearch();
+        if (humanSide is { } side)
+        {
+            SetPlayers(
+                side == Side.White ? PlayerType.Human : PlayerType.Computer,
+                side == Side.Black ? PlayerType.Human : PlayerType.Computer);
+        }
+
         if (!ReferenceEquals(Game, game))
             _engine = null;
 
@@ -88,7 +134,62 @@ public sealed class GameController : IDisposable
         while (CurrentPosition.Continuation is { } move)
             CurrentPosition = move.To;
 
+        LoadClock();
+        if (humanSide is not null && _clock is not null && ReferenceEquals(CurrentPosition, Game.InitialPosition) &&
+            Game.Result == GameResult.Unfinished &&
+            CurrentPosition.Position.State is not (PositionState.Checkmate or PositionState.Stalemate))
+        {
+            if (CurrentPlayer == PlayerType.Computer)
+                StartClock();
+            else
+                _awaitingFirstTouch = true;
+        }
+
         return ContinueTurnsAsync();
+    }
+
+    public async Task ToggleClockAsync()
+    {
+        if (_clock is not { } clock || !CanToggleClock)
+            return;
+
+        if (clock.IsRunning)
+        {
+            clock.Pause();
+            _clockPaused = !clock.HasExpired;
+            CancelSearch();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (_browsing)
+            Game.Result = GameResult.Unfinished;
+
+        StartClock();
+        await ContinueTurnsAsync();
+    }
+
+    public void TouchPiece()
+    {
+        if (!_awaitingFirstTouch || !CanHumanMove)
+            return;
+
+        StartClock();
+        // Keep the board's in-progress pointer gesture intact.
+        ClockTicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void StartClock()
+    {
+        var clock = _clock!;
+        _awaitingFirstTouch = false;
+        _clockPaused = false;
+        CurrentPosition.ClockState ??= clock.State;
+        if (_clockHasStarted)
+            clock.Resume();
+        else
+            clock.Start();
+        _clockHasStarted = true;
     }
 
     public Task PlayHumanMoveAsync(Move move)
@@ -96,11 +197,15 @@ public sealed class GameController : IDisposable
         if (!CanHumanMove || !MoveGenerator.GetLegalMoves(CurrentPosition.Position).Contains(move))
             return Task.CompletedTask;
 
+        TouchPiece();
+        if (!CanHumanMove)
+            return Task.CompletedTask;
+
         _redo.Clear();
         _browsing = false;
         Game.Result = GameResult.Unfinished;
-        ApplyMove(move);
-        CurrentPosition.IncomingMove!.PromoteVariation(toMainLine: true);
+        if (TryApplyMove(move))
+            CurrentPosition.IncomingMove!.PromoteVariation(toMainLine: true);
         return ContinueTurnsAsync();
     }
 
@@ -154,6 +259,7 @@ public sealed class GameController : IDisposable
         CancelSearch();
         CurrentPosition = position;
         _browsing = browsing;
+        RestoreClock();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -190,14 +296,16 @@ public sealed class GameController : IDisposable
             while (IsThinking)
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
-                var position = CurrentPosition.Position;
+                var position = CurrentPosition;
+                var clock = _clock;
                 var result = await Task.Run(() =>
                 {
                     // Cancellation can leave the previous search unwinding on a worker thread.
                     lock (engine)
                     {
                         token.ThrowIfCancellationRequested();
-                        return engine.FindBestMove(position, SearchDepth, token);
+                        var budget = TimeManager.GetBudget(position, clock?.State);
+                        return engine.FindBestMove(position.Position, budget.SoftLimit, budget.HardLimit, token);
                     }
                 }, token);
                 token.ThrowIfCancellationRequested();
@@ -206,7 +314,7 @@ public sealed class GameController : IDisposable
                     throw new InvalidOperationException("The computer did not return a move for the current position.");
 
                 _redo.Clear();
-                ApplyMove(result.BestMove);
+                TryApplyMove(result.BestMove);
                 UpdateTurn();
             }
 
@@ -229,8 +337,60 @@ public sealed class GameController : IDisposable
         }
     }
 
-    private void ApplyMove(Move move)
-        => CurrentPosition = CurrentPosition.PlayContinuation(move).To;
+    private bool TryApplyMove(Move move)
+    {
+        var state = _clock?.MakeMove();
+        if (state is not null && _clock!.SideToMove == CurrentPosition.Position.SideToMove)
+            return false;
+
+        CurrentPosition = CurrentPosition.PlayContinuation(move).To;
+        if (state is not null)
+            CurrentPosition.ClockState = state;
+        return true;
+    }
+
+    private void LoadClock()
+    {
+        _clock?.Dispose();
+        _clock = null;
+        _clockHasStarted = false;
+        _awaitingFirstTouch = false;
+        _clockPaused = false;
+        if (Game.TimeControl.Mode is not (TimeControlMode.Standard or TimeControlMode.Hourglass))
+            return;
+
+        var clock = new ChessClock(Game.TimeControl);
+        _clock = clock;
+        clock.Tick += (_, _) => _dispatchClockEvent(() =>
+        {
+            if (ReferenceEquals(_clock, clock))
+                ClockTicked?.Invoke(this, EventArgs.Empty);
+        });
+        clock.TimeExpired += (_, side) => _dispatchClockEvent(() =>
+        {
+            if (!ReferenceEquals(_clock, clock) || !clock.HasExpired ||
+                CurrentPosition.Position.SideToMove != side || Game.Result != GameResult.Unfinished)
+                return;
+
+            CurrentPosition.ClockState = clock.State;
+            Game.Result = side == Side.White ? GameResult.WhiteLoosesOnTime : GameResult.BlackLoosesOnTime;
+            _browsing = false;
+            _clockPaused = false;
+            CancelSearch();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        });
+        RestoreClock();
+    }
+
+    private void RestoreClock()
+    {
+        if (_clock is not { } clock)
+            return;
+
+        clock.Pause();
+        var position = CurrentPosition;
+        clock.SetPosition(position.Position.SideToMove, position.ClockState, position.Position.MoveNumber);
+    }
 
     private void OnGameChanged(object? sender, EventArgs e)
     {
@@ -252,6 +412,7 @@ public sealed class GameController : IDisposable
         CurrentPosition = survivingPosition;
         _browsing = false;
         Game.Result = GameResult.Unfinished;
+        RestoreClock();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -278,7 +439,10 @@ public sealed class GameController : IDisposable
             };
         }
 
-        IsThinking = Game.Result == GameResult.Unfinished && CurrentPlayer == PlayerType.Computer;
+        if (Game.Result != GameResult.Unfinished)
+            _clock?.Pause();
+
+        IsThinking = CanPlayTimedTurn && Game.Result == GameResult.Unfinished && CurrentPlayer == PlayerType.Computer;
     }
 
     private void CancelSearch()
@@ -293,6 +457,8 @@ public sealed class GameController : IDisposable
     {
         Game.Changed -= OnGameChanged;
         CancelSearch();
+        _clock?.Dispose();
+        _clock = null;
         _engine = null;
     }
 }

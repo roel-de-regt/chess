@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ChessApp.NewGameDialog"
+        Title="New Game"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="24" Spacing="18">
+        <StackPanel Spacing="8">
+            <TextBlock Text="Time control" FontWeight="SemiBold"/>
+            <Grid x:Name="TimeControls" ColumnDefinitions="96,*" RowSpacing="4"/>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+            <TextBlock Text="Play as" FontWeight="SemiBold"/>
+            <StackPanel Orientation="Horizontal" Spacing="20">
+                <RadioButton x:Name="PlayWhite" Content="White" GroupName="Color" IsChecked="True"/>
+                <RadioButton x:Name="PlayBlack" Content="Black" GroupName="Color"/>
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Cancel" IsCancel="True" Click="Cancel_Click"/>
+            <Button Content="Start Game" IsDefault="True" Click="StartGame_Click"
+                    Classes="accent"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

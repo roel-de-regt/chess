@@ -42,7 +42,7 @@ public class StaticBoardControl : Panel
         Children.Add(_markerLayer);
     }
     
-    public virtual void Display(Position position, Move? lastMove)
+    public virtual void Display(Position position, Move? lastMove, Side? timedOutSide = null)
     {
         Position = position;
         _lastMove = lastMove;
@@ -50,7 +50,9 @@ public class StaticBoardControl : Panel
         _kingIsInCheck = state is PositionState.InCheck or PositionState.Checkmate;
         _positionLayer.SetPosition(position);
         RefreshHighlights();
-        _markerLayer.Show(state switch
+        _markerLayer.Show(timedOutSide is { } loser
+            ? [new(loser == position.SideToMove ? position.KingSquare : position.OpposingKingSquare, MarkerType.Timer)]
+            : state switch
         {
             PositionState.Checkmate =>
                 [new(position.OpposingKingSquare, MarkerType.Crown), new(position.KingSquare, MarkerType.Flag)],
@@ -58,6 +60,13 @@ public class StaticBoardControl : Panel
                 [new(position.KingSquare, MarkerType.Equal), new(position.OpposingKingSquare, MarkerType.Equal)],
             _ => []
         });
+    }
+
+    public void SetPositionVisible(bool visible)
+    {
+        _positionLayer.IsVisible = visible;
+        _highlightLayer.IsVisible = visible;
+        _markerLayer.IsVisible = visible;
     }
 
     protected Position Position { get; private set; } = null!;
@@ -75,6 +84,8 @@ public class StaticBoardControl : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var boardSize = Math.Min(finalSize.Width, finalSize.Height);
+        if (boardSize <= 0)
+            return base.ArrangeOverride(finalSize);
 
         var bounds = new Rect(
             (finalSize.Width - boardSize) / 2,

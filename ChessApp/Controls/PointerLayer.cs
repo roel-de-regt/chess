@@ -76,7 +76,9 @@ public class PointerLayer : Control
     {
         base.OnPointerPressed(e);
         if (_geometry is not { } geometry) return;
-        
+        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
         if (_state == PointerState.Dragging)
         {
             // just in case we missed something

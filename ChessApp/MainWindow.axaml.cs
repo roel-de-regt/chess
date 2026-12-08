@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Chess.Core;
 using Chess.Games;
 using Chess.Games.Notation;
@@ -19,7 +20,7 @@ public partial class MainWindow : Window
         Patterns = ["*.pgn"]
     };
 
-    private readonly GameController _controller = new()
+    private readonly GameController _controller = new(action => Dispatcher.UIThread.Post(action))
     {
         WhitePlayer = PlayerType.Human,
         BlackPlayer = PlayerType.Computer
@@ -44,13 +45,27 @@ public partial class MainWindow : Window
         Header = "Redo Move",
         Gesture = new KeyGesture(Key.Z, KeyModifiers.Meta | KeyModifiers.Shift)
     };
+    private readonly NativeMenuItem _gameNotationMenuItem = new()
+    {
+        Header = "Game Notation",
+        ToggleType = MenuItemToggleType.CheckBox
+    };
+    private readonly DispatcherTimer _clockDisplayTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly string _preferencesPath;
+    private GamePreferences _gamePreferences = GamePreferences.Default;
     private IStorageFile? _saveFile;
     private string? _suggestedFileName;
     private bool _fileActionInProgress;
     private GamePosition? _livePosition;
 
     public MainWindow()
+        : this(GamePreferences.FilePath)
     {
+    }
+
+    internal MainWindow(string preferencesPath)
+    {
+        _preferencesPath = preferencesPath;
         InitializeComponent();
         var moveMenu = new NativeMenuItem
         {
@@ -65,6 +80,12 @@ public partial class MainWindow : Window
         var menu = NativeMenu.GetMenu(this)!;
         menu.Items.Insert(1, moveMenu);
         menu.Items.Insert(2, optionsMenu);
+        menu.Items.Add(new NativeMenuItem
+        {
+            Header = "View",
+            Menu = new NativeMenu { Items = { _gameNotationMenuItem } }
+        });
+        _gameNotationMenuItem.Click += GameNotation_Click;
         _playWhiteMenuItem.Click += async (_, _) => await RunTurnsAsync(() => _controller.SetHumanSideAsync(Side.White));
         _playBlackMenuItem.Click += async (_, _) => await RunTurnsAsync(() => _controller.SetHumanSideAsync(Side.Black));
         _undoMoveMenuItem.Click += (_, _) => NavigateGame(_controller.UndoMove);
@@ -77,19 +98,49 @@ public partial class MainWindow : Window
         };
         GameNotation.PositionSelected += (_, position) => _controller.ResumeAfterComputerMove(position);
         _controller.StateChanged += (_, _) => SyncGame();
+        _controller.ClockTicked += (_, _) => DisplayClock();
+        _clockDisplayTimer.Tick += (_, _) => DisplayClock();
+        ClockPanel.ToggleRequested += async (_, _) => await RunTurnsAsync(_controller.ToggleClockAsync);
         SyncGame();
+        ChessBoard.PieceTouched += (_, _) => _controller.TouchPiece();
         ChessBoard.MoveRequested += OnMoveRequested;
+        Opened += OnOpened;
         Closed += (_, _) =>
         {
+            _clockDisplayTimer.Stop();
             _controller.Dispose();
             _saveFile?.Dispose();
         };
     }
 
-    private async void NewGame_Click(object? sender, EventArgs e)
+    private async void OnOpened(object? sender, EventArgs e)
     {
-        if (!_fileActionInProgress)
-            await SetGameAsync(new Game(), null);
+        Opened -= OnOpened;
+        _gamePreferences = GamePreferences.Load(_preferencesPath);
+        SetGameNotationVisible(_gamePreferences.ShowGameNotation);
+        await StartGameAsync(_gamePreferences);
+    }
+
+    private async void NewGame_Click(object? sender, EventArgs e)
+        => await RunFileActionAsync("Could not start game", NewGameAsync);
+
+    private async Task NewGameAsync()
+    {
+        var currentSide = _controller.BlackPlayer == PlayerType.Human ? Side.Black : Side.White;
+        var dialog = new NewGameDialog(_gamePreferences with { HumanSide = currentSide });
+        if (await dialog.ShowDialog<GamePreferences?>(this) is not { } selection)
+            return;
+
+        var preferences = selection with { ShowGameNotation = _gamePreferences.ShowGameNotation };
+        preferences.Save(_preferencesPath);
+        _gamePreferences = preferences;
+        await StartGameAsync(preferences);
+    }
+
+    private Task StartGameAsync(GamePreferences preferences)
+    {
+        var game = new Game { TimeControl = Pgn.ParseTimeControl(preferences.PgnTimeControl) };
+        return SetGameAsync(game, null, preferences.HumanSide);
     }
 
     private async void OpenGame_Click(object? sender, EventArgs e)
@@ -187,18 +238,34 @@ public partial class MainWindow : Window
         }
     }
 
-    private Task SetGameAsync(Game game, string? suggestedFileName)
+    private Task SetGameAsync(Game game, string? suggestedFileName, Side? humanSide = null)
     {
         _saveFile?.Dispose();
         _saveFile = null;
         _suggestedFileName = suggestedFileName;
-        return RunTurnsAsync(() => _controller.LoadGameAsync(game));
+        return RunTurnsAsync(() => _controller.LoadGameAsync(game, humanSide));
     }
 
-    private void GameNotation_Click(object? sender, EventArgs e)
+    private async void GameNotation_Click(object? sender, EventArgs e)
     {
-        var item = (NativeMenuItem)sender!;
-        GameNotation.IsVisible = item.IsChecked = !GameNotation.IsVisible;
+        var visible = !GameNotation.IsVisible;
+        SetGameNotationVisible(visible);
+        _gamePreferences = _gamePreferences with { ShowGameNotation = visible };
+        try
+        {
+            _gamePreferences.Save(_preferencesPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var message = MessageBoxManager.GetMessageBoxStandard(
+                "Could not save preferences", ex.Message, ButtonEnum.Ok, MsBox.Avalonia.Enums.Icon.Error);
+            await message.ShowWindowDialogAsync(this);
+        }
+    }
+
+    private void SetGameNotationVisible(bool visible)
+    {
+        GameNotation.IsVisible = _gameNotationMenuItem.IsChecked = visible;
         if (GameNotation.IsVisible)
             GameNotation.CurrentPosition = _controller.CurrentPosition;
 
@@ -212,29 +279,24 @@ public partial class MainWindow : Window
     private void UpdateGameLayout()
     {
         var columns = GameLayout.ColumnDefinitions;
-        if (GameNotation.IsVisible)
-        {
-            var size = GameLayout.Bounds.Size;
-            var notationWidth = Math.Min(240, size.Width * 0.4);
-            var boardSide = Math.Min(size.Height, size.Width - notationWidth);
-            ChessBoard.Height = boardSide;
-            columns[0].Width = columns[3].Width = GridLength.Star;
-            columns[1].Width = new GridLength(boardSide);
-            columns[2].Width = new GridLength(Math.Min(360, size.Width - boardSide));
-        }
-        else
-        {
-            ChessBoard.Height = double.NaN;
-            columns[0].Width = columns[2].Width = columns[3].Width = new GridLength(0);
-            columns[1].Width = GridLength.Star;
-        }
+        var size = GameLayout.Bounds.Size;
+        var clockWidth = Math.Min(152, size.Width * 0.28);
+        var boardSpace = size.Width - clockWidth;
+        var reservedNotation = GameNotation.IsVisible ? Math.Min(240, boardSpace * 0.4) : 0;
+        var boardSide = Math.Min(size.Height, boardSpace - reservedNotation);
+        var notationWidth = GameNotation.IsVisible ? Math.Min(360, boardSpace - boardSide) : 0;
+
+        columns[1].Width = new GridLength(clockWidth);
+        columns[2].Width = new GridLength(boardSide);
+        columns[3].Width = new GridLength(notationWidth);
+        ClockPanel.Height = ChessBoard.Height = GameNotation.Height = boardSide;
     }
 
     private void SyncGame()
     {
         _playWhiteMenuItem.IsChecked = _controller.WhitePlayer == PlayerType.Human;
         _playBlackMenuItem.IsChecked = _controller.BlackPlayer == PlayerType.Human;
-        ChessBoard.IsFlipped = _playBlackMenuItem.IsChecked;
+        ClockPanel.IsFlipped = ChessBoard.IsFlipped = _playBlackMenuItem.IsChecked;
 
         var followLive = !GameNotation.IsVisible ||
                          !ReferenceEquals(GameNotation.Game, _controller.Game) ||
@@ -256,15 +318,34 @@ public partial class MainWindow : Window
 
     private void DisplayBoard()
     {
-        var position = GameNotation.IsVisible
-            ? GameNotation.CurrentPosition ?? _controller.CurrentPosition
-            : _controller.CurrentPosition;
+        var position = DisplayedPosition;
         var isLive = ReferenceEquals(position, _controller.CurrentPosition);
         _undoMoveMenuItem.IsEnabled = _controller.CanUndoMove;
         _redoMoveMenuItem.IsEnabled = _controller.CanRedoMove;
-        ChessBoard.Display(position.Position, position.IncomingMove?.Move);
+        ChessBoard.Display(position.Position, position.IncomingMove?.Move, isLive ? _controller.TimedOutSide : null);
+        ChessBoard.SetPositionVisible(!_controller.IsClockPaused);
         ChessBoard.IsWaitingForComputer = isLive && _controller.IsThinking;
         ChessBoard.IsHitTestVisible = isLive && (_controller.IsThinking || _controller.CanHumanMove);
+        DisplayClock();
+    }
+
+    private GamePosition DisplayedPosition => GameNotation.IsVisible
+        ? GameNotation.CurrentPosition ?? _controller.CurrentPosition
+        : _controller.CurrentPosition;
+
+    private void DisplayClock()
+    {
+        var position = DisplayedPosition;
+        var liveState = _controller.ClockState;
+        var isLive = ReferenceEquals(position, _controller.CurrentPosition);
+        var isRunning = _controller.IsClockRunning;
+        ClockPanel.ShowTimes(isLive ? liveState ?? position.ClockState : position.ClockState);
+        var activeTime = position.Position.SideToMove == Side.White ? liveState?.WhiteRemaining : liveState?.BlackRemaining;
+        _clockDisplayTimer.IsEnabled = isLive && isRunning && activeTime < TimeSpan.FromMinutes(1);
+        ClockPanel.ShowControl(liveState is not null, _controller.ClockHasStarted, isRunning,
+            (isLive || _controller.IsClockPaused) && _controller.CanToggleClock,
+            isLive && _controller.ClockHasExpired, isLive && _controller.IsWaitingForFirstTouch,
+            isLive && _controller.IsGameFinished);
     }
 
     private async void OnMoveRequested(object? sender, Move move)

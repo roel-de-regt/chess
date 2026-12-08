@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ChessApp.Controls.ChessClockControl">
+    <UserControl.Styles>
+        <Style Selector="Border.clockFace">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="8"/>
+        </Style>
+        <Style Selector="TextBlock.clockSide">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto,*,Auto">
+        <Border Classes="clockFace">
+            <StackPanel>
+                <TextBlock x:Name="TopSide" Classes="clockSide"/>
+                <Viewbox Height="42" StretchDirection="DownOnly">
+                    <TextBlock x:Name="TopTime" FontSize="36" FontWeight="SemiBold"/>
+                </Viewbox>
+            </StackPanel>
+        </Border>
+
+        <Button Grid.Row="2" x:Name="ToggleButton" Classes="panelButton" ToolTip.ShowOnDisabled="True"
+                Click="Toggle_Click">
+            <PathIcon x:Name="ToggleIcon" Width="18" Height="18"/>
+        </Button>
+
+        <Border Grid.Row="4" Classes="clockFace">
+            <StackPanel>
+                <TextBlock x:Name="BottomSide" Classes="clockSide"/>
+                <Viewbox Height="42" StretchDirection="DownOnly">
+                    <TextBlock x:Name="BottomTime" FontSize="36" FontWeight="SemiBold"/>
+                </Viewbox>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

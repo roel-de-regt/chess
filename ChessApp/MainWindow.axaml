@@ -13,7 +13,7 @@
         <NativeMenu>
             <NativeMenuItem Header="Game">
                 <NativeMenu>
-                    <NativeMenuItem Header="New"
+                    <NativeMenuItem Header="New…"
                                     Gesture="Meta+N"
                                     Click="NewGame_Click"/>
 
@@ -32,22 +32,17 @@
                                     Click="SaveGameAs_Click"/>
                 </NativeMenu>
             </NativeMenuItem>
-            <NativeMenuItem Header="View">
-                <NativeMenu>
-                    <NativeMenuItem Header="Game Notation"
-                                    ToggleType="CheckBox"
-                                    Click="GameNotation_Click"/>
-                </NativeMenu>
-            </NativeMenuItem>
         </NativeMenu>
     </NativeMenu.Menu>
 
     <DockPanel>
         <NativeMenuBar DockPanel.Dock="Top"/>
-        <Grid x:Name="GameLayout" ColumnDefinitions="0,*,0,0" SizeChanged="GameLayout_SizeChanged">
-            <controls:InteractiveBoardControl x:Name="ChessBoard" Grid.Column="1"/>
-            <controls:GameNotationControl x:Name="GameNotation" Grid.Column="2"
-                                          Margin="8,0,0,0" IsVisible="False"/>
+        <Grid x:Name="GameLayout" ColumnDefinitions="*,0,0,0,*" SizeChanged="GameLayout_SizeChanged">
+            <controls:ChessClockControl x:Name="ClockPanel" Grid.Column="1"
+                                        Margin="0,0,8,0" VerticalAlignment="Center"/>
+            <controls:InteractiveBoardControl x:Name="ChessBoard" Grid.Column="2" VerticalAlignment="Center"/>
+            <controls:GameNotationControl x:Name="GameNotation" Grid.Column="3"
+                                          Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="False"/>
         </Grid>
     </DockPanel>
     
