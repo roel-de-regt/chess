@@ -212,7 +212,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
 
         var filter = inCheck
             ? MoveFilter.All
-            : MoveFilter.Captures;
+            : MoveFilter.Tactical;
 
         foreach (var move in MoveGenerator.GetOrderedLegalMoves(
                      position, preferredMove, filter))

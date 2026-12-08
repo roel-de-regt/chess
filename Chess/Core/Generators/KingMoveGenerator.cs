@@ -78,7 +78,7 @@ public static class KingMoveGenerator
         var opponents = black ? board.WhiteMask : board.BlackMask;
         var targets = (filter & MoveFilter.All) switch
         {
-            MoveFilter.Captures => opponents,
+            MoveFilter.Tactical => opponents,
             MoveFilter.Quiet => ~(position.Board.WhiteMask | position.Board.BlackMask),
             MoveFilter.All => ~(black ? position.Board.BlackMask : position.Board.WhiteMask),
             _ => 0UL

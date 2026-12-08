@@ -4,13 +4,15 @@ namespace Chess.Core;
 
 public readonly record struct Move
 {
-    private const int SquareMask = 0x003F;
-    private const int TypeMask = 0xF000;
-    private const int CaptureMask = 0x4000;
-    private const int PromotionMask = 0x8000;
-    private const uint PieceTypeMask = 0xF;
+    private const uint SquareMask = 0x003Fu;
+    private const uint TypeMask = 0xF000u;
+    private const uint CaptureMask = 0x4000u;
+    private const uint PromotionMask = 0x8000u;
+    private const uint PieceTypeMask = 0x7u;
     private const int PieceMovingShift = 16;
-    private const int PieceCapturedShift = 20;
+    private const int PieceCapturedShift = 19;
+    private const uint ScoreMask = 0x3FFu;
+    private const int ScoreShift = 22;
 
     private readonly uint _value;
 
@@ -45,6 +47,12 @@ public readonly record struct Move
         get => (PieceType)((_value >> PieceCapturedShift) & PieceTypeMask);
         init => _value = (_value & ~(PieceTypeMask << PieceCapturedShift)) |
                          (((uint)value & PieceTypeMask) << PieceCapturedShift);
+    }
+
+    public int Score
+    {
+        get => (int)(_value >> ScoreShift);
+        init => _value = (_value & ~(ScoreMask << ScoreShift)) | ((uint)value << ScoreShift);
     }
 
     public bool IsCapture => (_value & CaptureMask) != 0;

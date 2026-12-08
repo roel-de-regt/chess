@@ -80,7 +80,7 @@ public static class PawnMoveGenerator
                 yield return move;
         }
 
-        if ((filter & MoveFilter.Captures) != 0)
+        if ((filter & MoveFilter.Tactical) != 0)
         {
             foreach (var move in Emit(captureLeft, 7, black, MoveType.Capture))
                 yield return move;

@@ -26,9 +26,9 @@ public enum Slide
 public enum MoveFilter
 {
     None     = 0,
-    Captures = 1,
+    Tactical = 1,
     Quiet    = 2,
-    All      = Captures | Quiet
+    All      = Tactical | Quiet
 }
 
 public static class MoveGenerator
@@ -68,7 +68,7 @@ public static class MoveGenerator
 
     public static IEnumerable<Move> GetLegalMoves(Position position, Square? fromFilter = null, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
     {
-        foreach (var move in GetPseudoMoves(position, fromFilter, pieceType, filter & MoveFilter.Captures))
+        foreach (var move in GetPseudoMoves(position, fromFilter, pieceType, filter & MoveFilter.Tactical))
         {
             var newPosition = position.MakeMove(move);
             if (!IsSquareAttacked(newPosition.Board, newPosition.OpposingKingSquare, newPosition.SideToMove))
@@ -99,9 +99,9 @@ public static class MoveGenerator
             }
         }
 
-        if ((filter & MoveFilter.Captures) != 0)
+        if ((filter & MoveFilter.Tactical) != 0)
         {
-            foreach (var move in SortCaptures(position, preferredMove))
+            foreach (var move in SortTacticalMoves(position, preferredMove))
                 yield return move;
         }
 
@@ -113,43 +113,36 @@ public static class MoveGenerator
         }
     }
 
-    private static Move[] SortCaptures(Position position, Move preferredMove)
+    private static ArraySegment<Move> SortTacticalMoves(Position position, Move preferredMove)
     {
-        Span<(Move Move, int Score)> captures = stackalloc (Move, int)[32];
+        Move[]? moves = null;
         var count = 0;
-        foreach (var move in GetLegalMoves(position, filter: MoveFilter.Captures))
+        foreach (var move in GetLegalMoves(position, filter: MoveFilter.Tactical))
         {
             if (move == preferredMove)
                 continue;
 
-            if (count == captures.Length)
+            moves ??= new Move[32];
+            if (count == moves.Length)
             {
-                var expanded = new (Move, int)[captures.Length * 2];
-                captures.CopyTo(expanded);
-                captures = expanded;
+                var expanded = new Move[moves.Length * 2];
+                moves.CopyTo(expanded);
+                moves = expanded;
             }
 
             var victim = move.IsEnPassant ? PieceType.Pawn : position[move.To].Type;
             var score = (int)victim * 8 - (int)move.PieceMoving;
             var index = count++;
-            while (index > 0 && captures[index - 1].Score < score)
+            while (index > 0 && moves[index - 1].Score < score)
             {
-                captures[index] = captures[index - 1];
+                moves[index] = moves[index - 1];
                 index--;
             }
 
-            captures[index] = (move, score);
+            moves[index] = move with { Score = score };
         }
 
-        if (count == 0)
-            return [];
-
-        // The iterator can retain the ordered moves across yields, but the stack buffer cannot escape.
-        var ordered = new Move[count];
-        for (var i = 0; i < count; i++)
-            ordered[i] = captures[i].Move;
-
-        return ordered;
+        return new ArraySegment<Move>(moves ?? Array.Empty<Move>(), 0, count);
     }
 
     public static IEnumerable<Move> GetPseudoMoves(Position position, Square? fromFilter, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)

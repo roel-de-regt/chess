@@ -79,7 +79,7 @@ public static class SlidingMoveGenerator
                     // we have a pseudo move
 
                     var isCapture = (pieceMask & opponents) != 0;
-                    var moveKind = isCapture ? MoveFilter.Captures : MoveFilter.Quiet;
+                    var moveKind = isCapture ? MoveFilter.Tactical : MoveFilter.Quiet;
                     if ((filter & moveKind) != 0)
                         yield return new(fromIndex, (Square)pieceMask, isCapture ? MoveType.Capture : MoveType.Quiet) { PieceMoving = type };
 
