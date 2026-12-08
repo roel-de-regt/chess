@@ -82,6 +82,76 @@ public static class MoveGenerator
         }
     }
 
+    public static IEnumerable<Move> GetOrderedLegalMoves(
+        Position position,
+        Move preferredMove = default,
+        MoveFilter filter = MoveFilter.All)
+    {
+        if (!preferredMove.IsNone)
+        {
+            foreach (var move in GetLegalMoves(position, fromFilter: preferredMove.From, filter: filter))
+            {
+                if (move != preferredMove)
+                    continue;
+
+                yield return move;
+                break;
+            }
+        }
+
+        if ((filter & MoveFilter.Captures) != 0)
+        {
+            foreach (var move in SortCaptures(position, preferredMove))
+                yield return move;
+        }
+
+        if ((filter & MoveFilter.Quiet) != 0)
+        {
+            foreach (var move in GetLegalMoves(position, filter: MoveFilter.Quiet))
+                if (move != preferredMove)
+                    yield return move;
+        }
+    }
+
+    private static Move[] SortCaptures(Position position, Move preferredMove)
+    {
+        Span<(Move Move, int Score)> captures = stackalloc (Move, int)[32];
+        var count = 0;
+        foreach (var move in GetLegalMoves(position, filter: MoveFilter.Captures))
+        {
+            if (move == preferredMove)
+                continue;
+
+            if (count == captures.Length)
+            {
+                var expanded = new (Move, int)[captures.Length * 2];
+                captures.CopyTo(expanded);
+                captures = expanded;
+            }
+
+            var victim = move.IsEnPassant ? PieceType.Pawn : position[move.To].Type;
+            var score = (int)victim * 8 - (int)move.PieceMoving;
+            var index = count++;
+            while (index > 0 && captures[index - 1].Score < score)
+            {
+                captures[index] = captures[index - 1];
+                index--;
+            }
+
+            captures[index] = (move, score);
+        }
+
+        if (count == 0)
+            return [];
+
+        // The iterator can retain the ordered moves across yields, but the stack buffer cannot escape.
+        var ordered = new Move[count];
+        for (var i = 0; i < count; i++)
+            ordered[i] = captures[i].Move;
+
+        return ordered;
+    }
+
     public static IEnumerable<Move> GetPseudoMoves(Position position, Square? fromFilter, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
     {
         if (fromFilter is { } square)

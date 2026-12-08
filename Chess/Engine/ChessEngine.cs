@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using Chess.Core;
@@ -49,7 +48,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         var count = 1;
         
         var state = TEvaluator.Initialize(position);
-        foreach (var move in GetLegalMoves(position, preferredMove))
+        foreach (var move in MoveGenerator.GetOrderedLegalMoves(position, preferredMove))
         {
             var nextState = TEvaluator.Update(position, state, move);
             var nextPosition = position.MakeMove(move);
@@ -120,7 +119,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         var bestMove = Move.None;
         var bestScore = -Infinity;
 
-        foreach (var move in GetLegalMoves(position, preferredMove))
+        foreach (var move in MoveGenerator.GetOrderedLegalMoves(position, preferredMove))
         {
             var nextState = TEvaluator.Update(position, state, move);
             var nextPosition = position.MakeMove(move);
@@ -215,7 +214,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
             ? MoveFilter.All
             : MoveFilter.Captures;
 
-        foreach (var move in GetLegalMoves(
+        foreach (var move in MoveGenerator.GetOrderedLegalMoves(
                      position, preferredMove, filter))
         {
             var nextState = TEvaluator.Update(position, state, move);
@@ -323,31 +322,4 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
                     : BoundType.Exact
         });
     }
-    
-    private static IEnumerable<Move> GetLegalMoves(
-        Position position,
-        Move preferredMove,
-        MoveFilter filter = MoveFilter.All)
-    {
-        if (preferredMove != Move.None)
-        {
-            foreach (var move in MoveGenerator.GetLegalMoves(
-                         position,
-                         fromFilter: preferredMove.From,
-                         filter: filter))
-            {
-                if (move == preferredMove)
-                {
-                    yield return move;
-                    break;
-                }
-            }
-        }
-
-        foreach (var move in MoveGenerator.GetLegalMoves(
-                     position, null, null, filter))
-        {
-            if (move != preferredMove)
-                yield return move;
-        }
-    }}
+}

@@ -36,10 +36,10 @@ public class GameBenchmark
     {
         Console.WriteLine("Running game benchmark");
         var engine = new ChessEngine<PositionalEvaluator, PositionalState>();
-        engine.OnSearchProgress += (depth, statistics) =>
-        {
-            Console.WriteLine($"    {statistics.Nodes} nodes, {statistics.QuiescenceNodes} quiescence nodes, {statistics.MaxPly} ply");
-        };
+        // engine.OnSearchProgress += (depth, statistics) =>
+        // {
+        //     Console.WriteLine($"    {statistics.Nodes} nodes, {statistics.QuiescenceNodes} quiescence nodes, {statistics.MaxPly} ply");
+        // };
 
         var position = _game.InitialPosition;
         var total = TimeSpan.Zero;

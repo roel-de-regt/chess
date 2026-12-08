@@ -17,12 +17,14 @@ public enum PlayerType
 
 public sealed class GameController : IDisposable
 {
+    private const int SearchDepth = 8;
+    private ChessEngine<PositionalEvaluator, PositionalState>? _engine;
     private CancellationTokenSource? _search;
     private readonly Stack<(GamePosition Position, bool Browsing)> _redo = new();
     private bool _browsing;
     private PlayerType _whitePlayer;
     private PlayerType _blackPlayer;
-
+    
     public PlayerType WhitePlayer { get => _whitePlayer; init => _whitePlayer = value; }
     public PlayerType BlackPlayer { get => _blackPlayer; init => _blackPlayer = value; }
 
@@ -74,6 +76,9 @@ public sealed class GameController : IDisposable
     {
         ArgumentNullException.ThrowIfNull(game);
         CancelSearch();
+        if (!ReferenceEquals(Game, game))
+            _engine = null;
+
         _redo.Clear();
         _browsing = false;
         Game.Changed -= OnGameChanged;
@@ -178,6 +183,7 @@ public sealed class GameController : IDisposable
         using var search = new CancellationTokenSource();
         _search = search;
         var token = search.Token;
+        var engine = _engine ??= new ChessEngine<PositionalEvaluator, PositionalState>();
 
         try
         {
@@ -185,7 +191,15 @@ public sealed class GameController : IDisposable
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
                 var position = CurrentPosition.Position;
-                var result = await Task.Run(() => new ChessEngine<PositionalEvaluator, PositionalState>().FindBestMove(position, 6, token), token);
+                var result = await Task.Run(() =>
+                {
+                    // Cancellation can leave the previous search unwinding on a worker thread.
+                    lock (engine)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        return engine.FindBestMove(position, SearchDepth, token);
+                    }
+                }, token);
                 token.ThrowIfCancellationRequested();
 
                 if (result.BestMove == Move.None)
@@ -279,5 +293,6 @@ public sealed class GameController : IDisposable
     {
         Game.Changed -= OnGameChanged;
         CancelSearch();
+        _engine = null;
     }
 }
