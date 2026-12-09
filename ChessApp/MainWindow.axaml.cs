@@ -322,10 +322,10 @@ public partial class MainWindow : Window
         var isLive = ReferenceEquals(position, _controller.CurrentPosition);
         _undoMoveMenuItem.IsEnabled = _controller.CanUndoMove;
         _redoMoveMenuItem.IsEnabled = _controller.CanRedoMove;
-        ChessBoard.Display(position.Position, position.IncomingMove?.Move, isLive ? _controller.TimedOutSide : null);
+        ChessBoard.DisplayTurn(position, isLive ? _controller.TimedOutSide : null,
+            waitingForComputer: isLive && _controller.IsThinking,
+            canHumanMove: isLive && _controller.CanHumanMove);
         ChessBoard.SetPositionVisible(!_controller.IsClockPaused);
-        ChessBoard.IsWaitingForComputer = isLive && _controller.IsThinking;
-        ChessBoard.IsHitTestVisible = isLive && (_controller.IsThinking || _controller.CanHumanMove);
         DisplayClock();
     }
 

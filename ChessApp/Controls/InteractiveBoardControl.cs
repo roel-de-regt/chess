@@ -1,36 +1,25 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Avalonia;
-using Avalonia.Data;
-using Avalonia.Input;
 using Chess.Core;
 using Chess.Extensions;
+using Chess.Games;
 using ChessApp.Rendering;
 
 namespace ChessApp.Controls;
 
 public class InteractiveBoardControl : StaticBoardControl
 {
-    public static readonly StyledProperty<bool> IsWaitingForComputerProperty =
-        AvaloniaProperty.Register<InteractiveBoardControl, bool>(nameof(IsWaitingForComputer));
-
     private readonly PromotionLayer _promotionLayer = new();
     private readonly PointerLayer _pointerLayer = new();
-    private IDisposable? _waitCursorOverride;
-    private Cursor? _waitCursor;
-    
+    private GamePosition? _displayedPosition;
+    private bool _waitingForComputer;
+
     private Square? _selectedSquare;
     private List<Move>? _possibleMoves;
     
     public event EventHandler? PieceTouched;
     public event EventHandler<Move>? MoveRequested;
-
-    public bool IsWaitingForComputer
-    {
-        get => GetValue(IsWaitingForComputerProperty);
-        set => SetValue(IsWaitingForComputerProperty, value);
-    }
 
     public InteractiveBoardControl()
     {
@@ -49,29 +38,29 @@ public class InteractiveBoardControl : StaticBoardControl
 
     public override void Display(Position position, Move? lastMove, Side? timedOutSide = null)
     {
+        _displayedPosition = null;
+        _waitingForComputer = false;
         ResetInteraction();
         base.Display(position, lastMove, timedOutSide);
     }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    public void DisplayTurn(GamePosition position, Side? timedOutSide, bool waitingForComputer, bool canHumanMove)
     {
-        base.OnPropertyChanged(change);
-        if (change.Property != IsWaitingForComputerProperty)
-            return;
+        var samePosition = ReferenceEquals(position, _displayedPosition);
+        var engineReplied = _waitingForComputer && canHumanMove &&
+            ReferenceEquals(position.IncomingMove?.From, _displayedPosition);
+        var selectedSquare = (waitingForComputer || canHumanMove) && (samePosition || engineReplied)
+            ? _selectedSquare
+            : null;
 
-        _pointerLayer.IsHitTestVisible = !IsWaitingForComputer;
-        if (IsWaitingForComputer)
-        {
-            ResetInteraction();
-            RefreshHighlights();
-            _waitCursor ??= new Cursor(StandardCursorType.Wait);
-            _waitCursorOverride = SetValue(CursorProperty, _waitCursor, BindingPriority.Animation);
-        }
-        else
-        {
-            _waitCursorOverride?.Dispose();
-            _waitCursorOverride = null;
-        }
+        ResetInteraction();
+        _displayedPosition = position;
+        _waitingForComputer = waitingForComputer;
+        IsHitTestVisible = waitingForComputer || canHumanMove;
+        base.Display(position.Position, position.IncomingMove?.Move, timedOutSide);
+
+        if (selectedSquare is { } square && IsSelectable(square))
+            SelectPiece(square);
     }
 
     private void ResetInteraction()
@@ -113,19 +102,37 @@ public class InteractiveBoardControl : StaticBoardControl
     
     private bool OnSquarePressed(Square square, BoardPoint point)
     {
-        if (IsWaitingForComputer) return false;
         if (FindMoveTarget(square, out _)) return false;
+        if (!IsSelectable(square))
+        {
+            if (_waitingForComputer && _selectedSquare is not null)
+            {
+                _selectedSquare = null;
+                RefreshHighlights();
+            }
+            return false;
+        }
 
+        if (!_waitingForComputer)
+            PieceTouched?.Invoke(this, EventArgs.Empty);
+        SelectPiece(square);
+        return !_waitingForComputer;
+    }
+
+    private bool IsSelectable(Square square)
+    {
         var piece = Position[square];
-        if (piece.IsEmpty || piece.Side != Position.SideToMove) return false;
+        var side = _waitingForComputer ? Position.SideToMove.Opponent : Position.SideToMove;
+        return !piece.IsEmpty && piece.Side == side;
+    }
 
-        PieceTouched?.Invoke(this, EventArgs.Empty);
+    private void SelectPiece(Square square)
+    {
         _selectedSquare = square;
-        _possibleMoves = MoveGenerator.GetLegalMoves(Position).Where(m => m.From == square).ToList();
-        //var moveGenerator = new MoveGenerator(Position);
-        //_possibleMoves = moveGenerator.GetPossibleValidMoves(square).ToList();
+        _possibleMoves = _waitingForComputer
+            ? null
+            : MoveGenerator.GetLegalMoves(Position).Where(move => move.From == square).ToList();
         RefreshHighlights();
-        return true;
     }
 
     private void OnSquareClicked(Square square, BoardPoint point)
