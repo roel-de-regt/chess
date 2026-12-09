@@ -94,7 +94,7 @@ public static class TimeManager
 
     private static double GetOpeningFactor(int moveNumber)
         => Math.Clamp(
-            Math.Pow(moveNumber / 10.0, 1.5),
+            Math.Pow(moveNumber / 8.0, 1.5),
             0.05,
             1.0);
 
