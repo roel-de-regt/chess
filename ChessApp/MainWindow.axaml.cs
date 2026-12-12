@@ -326,7 +326,38 @@ public partial class MainWindow : Window
             waitingForComputer: isLive && _controller.IsThinking,
             canHumanMove: isLive && _controller.CanHumanMove);
         ChessBoard.SetPositionVisible(!_controller.IsClockPaused);
+        DisplayGameResult();
         DisplayClock();
+    }
+
+    private void DisplayGameResult()
+    {
+        var game = _controller.Game;
+        var outcome = game.Result switch
+        {
+            GameResult.WhiteWins or GameResult.BlackLoosesOnTime => "1 – 0",
+            GameResult.BlackWins or GameResult.WhiteLoosesOnTime => "0 – 1",
+            GameResult.Draw => "½ – ½",
+            _ => null
+        };
+
+        GameStatus.IsVisible = outcome is not null;
+        GameStatus.Text = outcome is null ? null : $"{outcome} — {DescribeGameResult(game)}";
+    }
+
+    private static string DescribeGameResult(Game game)
+    {
+        var winner = game.Result is GameResult.WhiteWins or GameResult.BlackLoosesOnTime ? "White" : "Black";
+        return game.Termination switch
+        {
+            GameTermination.Checkmate => $"{winner} wins by checkmate",
+            GameTermination.Stalemate => "Draw by stalemate",
+            GameTermination.ThreefoldRepetition => "Draw by threefold repetition",
+            GameTermination.TimeForfeit => $"{winner} wins on time",
+            GameTermination.Resignation => $"{winner} wins by resignation",
+            GameTermination.DrawAgreement => "Draw by agreement",
+            _ => game.Result == GameResult.Draw ? "Draw" : $"{winner} wins"
+        };
     }
 
     private GamePosition DisplayedPosition => GameNotation.IsVisible

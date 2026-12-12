@@ -32,6 +32,28 @@ public sealed class GamePosition
 
     public ClockState? ClockState { get; set; }
 
+    public int RepetitionCount
+    {
+        get
+        {
+            var count = 1;
+            var remaining = Position.HalfMoveCount;
+            var hash = Position.Hash;
+            for (var ancestor = this; remaining >= 2 &&
+                 ancestor.IncomingMove?.From.IncomingMove?.From is { } previous; remaining -= 2)
+            {
+                if (previous.Position.Hash == hash)
+                    count++;
+
+                ancestor = previous;
+            }
+
+            return count;
+        }
+    }
+
+    public bool IsThreefoldRepetition => Position.HalfMoveCount >= 8 && RepetitionCount >= 3;
+
     /// <summary>Returns a chronological snapshot of the ancestors and this position.</summary>
     public ulong[] GetPositionHistory()
     {

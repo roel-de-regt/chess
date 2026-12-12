@@ -45,21 +45,22 @@ public sealed class PgnReader
         foreach (var comment in comments)
             AddComment(game.Comments, comment, game.InitialPosition);
 
-        game.Result = ReadMoves(game);
-        if (tags.TryGetValue("Result", out var result) && ParseResult(result) != game.Result)
+        var gameResult = ReadMoves(game);
+        if (tags.TryGetValue("Result", out var result) && ParseResult(result) != gameResult)
             throw Error(result, "Result tag does not match the movetext result");
 
         if (tags.TryGetValue("Termination", out var termination) &&
             string.Equals(termination.Value, "time forfeit", StringComparison.OrdinalIgnoreCase))
         {
-            game.Result = game.Result switch
+            gameResult = gameResult switch
             {
                 GameResult.WhiteWins => GameResult.BlackLoosesOnTime,
                 GameResult.BlackWins => GameResult.WhiteLoosesOnTime,
-                _ => game.Result
+                _ => gameResult
             };
         }
 
+        game.SetResult(gameResult);
         return game;
     }
 

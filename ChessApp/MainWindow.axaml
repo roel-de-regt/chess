@@ -37,6 +37,9 @@
 
     <DockPanel>
         <NativeMenuBar DockPanel.Dock="Top"/>
+        <TextBlock x:Name="GameStatus" DockPanel.Dock="Bottom" Margin="12,6,12,10"
+                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                   FontWeight="SemiBold" IsVisible="False"/>
         <Grid x:Name="GameLayout" ColumnDefinitions="*,0,0,0,*" SizeChanged="GameLayout_SizeChanged">
             <controls:ChessClockControl x:Name="ClockPanel" Grid.Column="1"
                                         Margin="0,0,8,0" VerticalAlignment="Center"/>
