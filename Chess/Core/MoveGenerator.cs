@@ -8,21 +8,6 @@ using Chess.Extensions;
 namespace Chess.Core;
 
 [Flags]
-public enum Slide
-{
-    North = 1 << 0,
-    South = 1 << 1,
-    East = 1 << 2,
-    West = 1 << 3,
-    NorthWest = 1 << 4,
-    NorthEast = 1 << 5,
-    SouthEast = 1 << 6,
-    SouthWest = 1 << 7,
-    Diagonal = NorthWest | SouthWest | SouthEast | NorthEast,
-    Orthogonal = North | South | West | East
-}
-
-[Flags]
 public enum MoveFilter
 {
     None     = 0,
@@ -33,39 +18,6 @@ public enum MoveFilter
 
 public static class MoveGenerator
 {
-    private const ulong FileA = 0x0101010101010101UL;
-    private const ulong FileH = 0x8080808080808080UL;
-
-    private const ulong Rank2 = 0x000000000000FF00UL;
-    private const ulong Rank5 = 0x000000FF00000000UL;
-
-    private static ulong Flip(ulong mask)
-        => BinaryPrimitives.ReverseEndianness(mask);
-
-    private static readonly (int Rank, int File)[] KnightOffsets =
-    [
-        (1, 2),
-        (2, 1),
-        (2, -1),
-        (1, -2),
-        (-1, -2),
-        (-2, -1),
-        (-2, 1),
-        (-1, 2)
-    ];
-
-    private static readonly (Slide slide, int Rank, int File)[] SlidingOffsets =
-    [
-        (Slide.North, 1, 0),
-        (Slide.NorthEast, 1, 1),
-        (Slide.East, 0, 1),
-        (Slide.SouthEast, -1, 1),
-        (Slide.South, -1, 0),
-        (Slide.SouthWest, -1, -1),
-        (Slide.West, 0, -1),
-        (Slide.NorthWest, 1, -1)
-    ];
-
     public static IEnumerable<Move> GetLegalMoves(Position position, Square? fromFilter = null, PieceType? pieceType = null, MoveFilter filter = MoveFilter.All)
     {
         foreach (var move in GetPseudoMoves(position, fromFilter, pieceType, filter & MoveFilter.Tactical))
