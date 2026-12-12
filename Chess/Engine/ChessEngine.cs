@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Threading;
 using Chess.Core;
 using Chess.Extensions;
+using static Chess.Engine.SearchResult;
 
 namespace Chess.Engine;
 
@@ -13,8 +14,6 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
     private const int DefaultSearchDepth = 8;
     private const int StabilityScoreThreshold = 25;
     private const int Infinity = int.MaxValue;
-    private const int MateScore = 100_000;
-    private const int MateThreshold = MateScore - 1000;
     
     private TranspositionTable _table = new();
 
