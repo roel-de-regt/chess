@@ -140,7 +140,7 @@ public struct Board : IEquatable<Board>
     public readonly ulong BlackMask => _black;
 
     [Pure]
-    public ulong GetPieceMask(Piece piece) => _bitboards[ToIndex(piece)];
+    public readonly ulong GetPieceMask(Piece piece) => _bitboards[ToIndex(piece)];
     
     [Pure]
     public Square WhiteKingSquare => (Square)_bitboards[ToIndex(Piece.WhiteKing)];

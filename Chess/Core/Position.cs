@@ -47,7 +47,7 @@ public sealed class Position
         _board = board;
         SideToMove = sideToMove;
         CastlingRights = castlingRights;
-        EnPassantSquare = enPassantSquare;
+        EnPassantSquare = NormalizeEnPassantSquare(enPassantSquare);
         MoveNumber = moveNumber;
         HalfMoveCount = halfMoveCount;
         Hash = ZobristHash.Hash(this);
@@ -66,7 +66,9 @@ public sealed class Position
         _board = UpdateBoard(oldPosition.Board, oldPosition.SideToMove, move, pieceMoving);
         SideToMove = oldPosition.SideToMove.Opponent;
         CastlingRights = CalculateCastlingAllowed(oldPosition.CastlingRights, pieceMoving, move);
-        EnPassantSquare = CalculateEnPassantSquare(move);
+        EnPassantSquare = move.IsDoublePush
+            ? NormalizeEnPassantSquare(new Square(move.To.File, (move.From.Rank + move.To.Rank) / 2))
+            : null;
         MoveNumber = CalculateMoveNumber(oldPosition.MoveNumber, oldPosition.SideToMove);
         HalfMoveCount = CalculateHalfMoveCount(oldPosition.HalfMoveCount, pieceMoving, move);
         Hash = ZobristHash.Hash(oldPosition, move, this, pieceMoving);
@@ -180,10 +182,46 @@ public sealed class Position
         return rights;
     }
 
-    private static Square? CalculateEnPassantSquare(Move move)
-        => move.IsDoublePush
-            ? new Square(move.To.File, (move.From.Rank + move.To.Rank) / 2)
-            : null;
+    private Square? NormalizeEnPassantSquare(Square? candidate)
+    {
+        if (candidate is not { } target)
+            return null;
+
+        var white = SideToMove.IsWhite;
+        if (target.Rank != (white ? 5 : 2) ||
+            ((_board.WhiteMask | _board.BlackMask) & (ulong)target) != 0)
+            return null;
+
+        var opponent = SideToMove.Opponent;
+        var capturedPawn = Piece.Create(opponent, PieceType.Pawn);
+        var capturedSquare = new Square(target.Index + (white ? -8 : 8));
+        var capturedMask = (ulong)capturedSquare;
+        if ((_board.GetPieceMask(capturedPawn) & capturedMask) == 0)
+            return null;
+
+        var adjacent = (target.File > 0 ? capturedMask >> 1 : 0UL)
+                       | (target.File < 7 ? capturedMask << 1 : 0UL);
+        var pawn = Piece.Create(SideToMove, PieceType.Pawn);
+        var capturers = _board.GetPieceMask(pawn) & adjacent;
+        if (capturers == 0)
+            return null;
+
+        var king = KingSquare;
+        while (capturers != 0)
+        {
+            var from = (Square)(capturers & unchecked(0UL - capturers));
+            var board = _board;
+            // Both pawns leave the same rank, which can uncover a sliding attack.
+            board.RemovePiece(capturedSquare, capturedPawn);
+            board.MovePiece(from, target, pawn);
+            if (!MoveGenerator.IsSquareAttacked(in board, king, opponent))
+                return target;
+
+            capturers &= capturers - 1;
+        }
+
+        return null;
+    }
 
     private PositionState CalculateState()
     {
