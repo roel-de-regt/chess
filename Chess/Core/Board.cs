@@ -22,10 +22,10 @@ public struct Board : IEquatable<Board>
         return pieces.SequenceEqual(other._bitboards);
     }
 
-    public override readonly bool Equals(object? obj)
+    public readonly override bool Equals(object? obj)
         => obj is Board other && Equals(other);
 
-    public override readonly int GetHashCode()
+    public readonly override int GetHashCode()
     {
         var hash = new HashCode();
         for (var i = 0; i < BitBoardStorageLength; i++)
@@ -135,9 +135,9 @@ public struct Board : IEquatable<Board>
         }
     }
 
-    public ulong WhiteMask => _white;
+    public readonly ulong WhiteMask => _white;
 
-    public ulong BlackMask => _black;
+    public readonly ulong BlackMask => _black;
 
     [Pure]
     public ulong GetPieceMask(Piece piece) => _bitboards[ToIndex(piece)];

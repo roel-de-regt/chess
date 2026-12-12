@@ -7,4 +7,6 @@
   <Project Path="ChessApp/ChessApp.csproj" />
   <Project Path="ChessBench/ChessBench.csproj" />
   <Project Path="ChessUCI/ChessUCI.csproj" />
+  <Project Path="Chess.Tests/Chess.Tests.csproj" />
+  <Project Path="Tools/MagicGenerator/MagicGenerator.csproj" />
 </Solution>
