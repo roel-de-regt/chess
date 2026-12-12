@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Chess.Core;
 using Chess.Core.Notation;
 using Chess.Engine;
@@ -42,6 +43,7 @@ public class GameBenchmark
         // };
 
         var position = _game.InitialPosition;
+        var history = new List<ulong> { position.Position.Hash };
         var total = TimeSpan.Zero;
         //while (position.Continuation?.To.Continuation is not null)
         //    position = position.Continuation.To;
@@ -50,18 +52,19 @@ public class GameBenchmark
         {
             if (position.Position.SideToMove.IsWhite)
             {
-                total += RunBenchmark(engine, position.Position);
+                total += RunBenchmark(engine, position.Position, CollectionsMarshal.AsSpan(history));
             }
 
             position = continuation.To;
+            history.Add(position.Position.Hash);
         }
         Console.WriteLine($"Thought for {total.TotalSeconds} sec.");
     }
 
-    private TimeSpan RunBenchmark(IChessEngine engine, Position position)
+    private TimeSpan RunBenchmark(IChessEngine engine, Position position, ReadOnlySpan<ulong> history)
     {
          var start = Stopwatch.GetTimestamp();
-        var result = engine.FindBestMove(position, 6);
+        var result = engine.FindBestMove(position, history, 6);
         var elapsed = Stopwatch.GetElapsedTime(start);
 
         var stat = result.Statistics;

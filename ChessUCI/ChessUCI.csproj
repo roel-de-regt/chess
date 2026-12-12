@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Chess/Chess.csproj" />
+    <InternalsVisibleTo Include="Chess.Tests" />
   </ItemGroup>
 </Project>

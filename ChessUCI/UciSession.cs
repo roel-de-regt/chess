@@ -10,10 +10,13 @@ internal sealed class UciSession<TEvaluator, TState>(string engineName)
     where TEvaluator : struct, IPositionEvaluator<TState>
     where TState : struct
 {
-    private Position? _position = Position.Initial;
+    private (Position Position, ReadOnlyMemory<ulong> History)? _root = InitialRoot();
     private ChessEngine<TEvaluator, TState> _engine = new();
     private CancellationTokenSource? _stop;
     private Task? _search;
+
+    private static (Position, ReadOnlyMemory<ulong>) InitialRoot()
+        => (Position.Initial, new[] { Position.Initial.Hash });
 
     public async Task RunAsync()
     {
@@ -38,28 +41,27 @@ internal sealed class UciSession<TEvaluator, TState>(string engineName)
                             break;
                         case "ucinewgame":
                             await StopAsync();
-                            _position = Position.Initial;
+                            _root = InitialRoot();
                             _engine = new();
                             break;
                         case "position":
                             await StopAsync();
-                            _position = null;
-                            _position = ParsePosition(tokens);
+                            _root = null;
+                            _root = ParsePosition(tokens);
                             break;
                         case "go":
                             await StopAsync();
-                            var position = _position;
-                            if (position is null)
+                            if (_root is not { } root)
                             {
                                 Console.WriteLine("info string Search requires a valid position.");
                                 Console.WriteLine("bestmove 0000");
                                 break;
                             }
 
-                            var limits = SearchLimits.Parse(tokens, position.SideToMove);
+                            var limits = SearchLimits.Parse(tokens, root.Position.SideToMove);
                             _stop = new CancellationTokenSource();
                             var token = _stop.Token;
-                            _search = Task.Run(() => Search(position, limits, token));
+                            _search = Task.Run(() => Search(root.Position, root.History, limits, token));
                             break;
                         case "stop":
                             await StopAsync();
@@ -92,7 +94,7 @@ internal sealed class UciSession<TEvaluator, TState>(string engineName)
         _search = null;
     }
 
-    private static Position ParsePosition(string[] tokens)
+    internal static (Position Position, ReadOnlyMemory<ulong> History) ParsePosition(string[] tokens)
     {
         var index = tokens.ElementAtOrDefault(1) == "fen" ? 8 : 2;
         var position = tokens.ElementAtOrDefault(1) switch
@@ -102,26 +104,27 @@ internal sealed class UciSession<TEvaluator, TState>(string engineName)
             _ => throw new FormatException("Expected position startpos or position fen with six FEN fields.")
         };
 
-        if (index == tokens.Length)
-            return position;
-        if (tokens[index++] != "moves")
+        if (index < tokens.Length && tokens[index++] != "moves")
             throw new FormatException("Expected moves after the position.");
 
-        for (; index < tokens.Length; index++)
+        var history = new ulong[tokens.Length - index + 1];
+        history[0] = position.Hash;
+        for (var entry = 1; index < tokens.Length; index++, entry++)
         {
             var move = MoveGenerator.GetLegalMoves(position)
                 .FirstOrDefault(candidate => candidate.ToString() == tokens[index]);
             if (move.IsNone)
                 throw new FormatException($"Illegal move: {tokens[index]}");
             position = position.MakeMove(move);
+            history[entry] = position.Hash;
         }
 
-        return position;
+        return (position, history);
     }
 
     private static string FormatMove(Move move) => move.IsNone ? "0000" : move.ToString();
 
-    private void Search(Position position, SearchLimits limits, CancellationToken stop)
+    private void Search(Position position, ReadOnlyMemory<ulong> history, SearchLimits limits, CancellationToken stop)
     {
         var bestMove = Move.None;
         try
@@ -135,10 +138,14 @@ internal sealed class UciSession<TEvaluator, TState>(string engineName)
 
             var timer = Stopwatch.StartNew();
             long nodes = 0;
-            for (var depth = 1; depth <= limits.Depth && !bestMove.IsNone; depth++)
+            if (!bestMove.IsNone)
+                _engine.FindBestMove(position, history.Span, limits.Depth, deadline.Token, ReportIteration);
+
+            if (limits.Infinite)
+                stop.WaitHandle.WaitOne();
+
+            void ReportIteration(int depth, SearchResult result)
             {
-                deadline.Token.ThrowIfCancellationRequested();
-                var result = _engine.FindBestMove(position, depth, depth == 1 ? Move.None : bestMove, deadline.Token);
                 bestMove = result.BestMove;
                 nodes += result.Statistics.Nodes + result.Statistics.QuiescenceNodes;
                 var score = result.MateInMoves is { } mate
@@ -147,9 +154,6 @@ internal sealed class UciSession<TEvaluator, TState>(string engineName)
                 Console.WriteLine(FormattableString.Invariant(
                     $"info depth {depth} score {score} nodes {nodes} time {timer.ElapsedMilliseconds} pv {FormatMove(bestMove)}"));
             }
-
-            if (limits.Infinite)
-                stop.WaitHandle.WaitOne();
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested || limits.Milliseconds.HasValue)
         {

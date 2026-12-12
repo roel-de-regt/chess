@@ -32,6 +32,20 @@ public sealed class GamePosition
 
     public ClockState? ClockState { get; set; }
 
+    /// <summary>Returns a chronological snapshot of the ancestors and this position.</summary>
+    public ulong[] GetPositionHistory()
+    {
+        var count = 1;
+        for (var move = IncomingMove; move is not null; move = move.From.IncomingMove)
+            count++;
+
+        var history = new ulong[count];
+        for (GamePosition? position = this; position is not null; position = position.IncomingMove?.From)
+            history[--count] = position.Position.Hash;
+
+        return history;
+    }
+
     public GameMove AddContinuation(Move move)
     {
         if (Continuation is not null) throw new InvalidOperationException();

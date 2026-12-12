@@ -297,6 +297,7 @@ public sealed class GameController : IDisposable
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
                 var position = CurrentPosition;
+                var history = position.GetPositionHistory();
                 var clock = _clock;
                 var result = await Task.Run(() =>
                 {
@@ -305,7 +306,7 @@ public sealed class GameController : IDisposable
                     {
                         token.ThrowIfCancellationRequested();
                         var budget = TimeManager.GetBudget(position, clock?.State);
-                        return engine.FindBestMove(position.Position, budget.SoftLimit, budget.HardLimit, token);
+                        return engine.FindBestMove(position.Position, history, budget.SoftLimit, budget.HardLimit, token);
                     }
                 }, token);
                 token.ThrowIfCancellationRequested();
