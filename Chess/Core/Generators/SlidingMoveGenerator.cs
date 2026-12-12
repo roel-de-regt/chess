@@ -100,36 +100,46 @@ public static class SlidingMoveGenerator
         var queens = board.GetPieceMask(Piece.Create(bySide, PieceType.Queen));
         var rooks = board.GetPieceMask(Piece.Create(bySide, PieceType.Rook));
         var bishops = board.GetPieceMask(Piece.Create(bySide, PieceType.Bishop));
-        var empty = ~(board.BlackMask | board.WhiteMask);
-
-        return IsSquareAttacked(target, rooks | queens, empty, Slide.Orthogonal)
-               || IsSquareAttacked(target, bishops | queens, empty, Slide.Diagonal);
-    }
-
-    private static bool IsSquareAttacked(ulong target, ulong attackers, ulong empty, Slide slide)
-    {
-        if (attackers == 0ul) return false;
         
-        foreach (var direction in Directions)
-        {
-            if ((direction.Slide & slide) == 0) continue;
-
-            var attack = target;
-            while (attack != 0ul)
-            {
-                attack &= direction.Mask;
-                if (direction.Offset > 0)
-                    attack <<= direction.Offset;
-                else
-                    attack >>= -direction.Offset;
-
-                if ((attack & attackers) != 0)
-                    return true;
-
-                attack &= empty;
-            }
-        }
-
-        return false;
+        var occupancy = board.BlackMask | board.WhiteMask;
+        
+        var orthogonal = rooks | queens;
+        var diagonal = bishops | queens;
+        
+        return
+            (orthogonal != 0 && (MagicBitboards.RookAttacks(square, occupancy) & orthogonal) != 0)
+            ||
+            (diagonal != 0 && (MagicBitboards.BishopAttacks(square, occupancy) & diagonal) != 0);
+        // var empty = ~(board.BlackMask | board.WhiteMask);
+        //
+        // return IsSquareAttacked(target, rooks | queens, empty, Slide.Orthogonal)
+        //        || IsSquareAttacked(target, bishops | queens, empty, Slide.Diagonal);
     }
+
+    // private static bool IsSquareAttacked(ulong target, ulong attackers, ulong empty, Slide slide)
+    // {
+    //     if (attackers == 0ul) return false;
+    //     
+    //     foreach (var direction in Directions)
+    //     {
+    //         if ((direction.Slide & slide) == 0) continue;
+    //
+    //         var attack = target;
+    //         while (attack != 0ul)
+    //         {
+    //             attack &= direction.Mask;
+    //             if (direction.Offset > 0)
+    //                 attack <<= direction.Offset;
+    //             else
+    //                 attack >>= -direction.Offset;
+    //
+    //             if ((attack & attackers) != 0)
+    //                 return true;
+    //
+    //             attack &= empty;
+    //         }
+    //     }
+    //
+    //     return false;
+    // }
 }
