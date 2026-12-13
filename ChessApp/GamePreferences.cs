@@ -3,12 +3,15 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Chess.Core;
+using Chess.Games;
 using Chess.Games.Notation;
 
 namespace ChessApp;
 
 internal sealed record GamePreferences(string PgnTimeControl, Side HumanSide, bool ShowGameNotation = false)
 {
+    internal const string Human15Computer5 = "human15-computer5";
+
     internal static readonly GamePreferences Default = new("-", Side.White);
 
     internal static string FilePath { get; } = Path.Combine(
@@ -29,7 +32,7 @@ internal sealed record GamePreferences(string PgnTimeControl, Side HumanSide, bo
             if (preferences is not { PgnTimeControl: { } pgn })
                 return Default;
 
-            Pgn.ParseTimeControl(pgn);
+            ParseTimeControl(pgn);
             return preferences;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException)
@@ -37,6 +40,26 @@ internal sealed record GamePreferences(string PgnTimeControl, Side HumanSide, bo
             return Default;
         }
     }
+
+    internal Game CreateGame()
+    {
+        var game = new Game { TimeControl = ParseTimeControl(PgnTimeControl) };
+        if (PgnTimeControl == Human15Computer5)
+        {
+            var humanTime = TimeSpan.FromMinutes(15);
+            var computerTime = TimeSpan.FromMinutes(5);
+            game.InitialPosition.ClockState = HumanSide == Side.White
+                ? new ClockState(humanTime, computerTime)
+                : new ClockState(computerTime, humanTime);
+        }
+
+        return game;
+    }
+
+    // PGN's TimeControl tag describes a shared control. The initial clock
+    // snapshot stores the per-color starting times and survives a PGN round trip.
+    private static TimeControl ParseTimeControl(string preset)
+        => Pgn.ParseTimeControl(preset == Human15Computer5 ? "300" : preset);
 
     internal void Save(string path)
     {

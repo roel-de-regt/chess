@@ -148,6 +148,33 @@ public sealed class RepetitionTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CachedAncestorScoreMustRespectTheCurrentHistory(bool repeatFirst)
+    {
+        const string fen = "k3r3/5p2/8/8/8/8/8/5K2 b - - 0 1";
+        var line = PlayLine(fen, "e8f8 f1e1 f8e8 e1f1 e8f8 f1e1");
+        var root = line[^1];
+        var preferred = FindMove(root, "f8e8");
+        var fullHistory = Hashes(line);
+        var shortHistory = Hashes(line[^1..]);
+        var warm = new ChessEngine<AlwaysPositive, int>();
+        var firstHistory = repeatFirst ? fullHistory : shortHistory;
+        var secondHistory = repeatFirst ? shortHistory : fullHistory;
+        var expectedFirst = repeatFirst ? 0 : WhiteAdvantage;
+        var expectedSecond = repeatFirst ? WhiteAdvantage : 0;
+
+        Assert.Equal(expectedFirst, new ReferenceSearch<AlwaysPositive, int>(root, firstHistory)
+            .RootScores(root, 1).Values.Max());
+        Assert.Equal(expectedSecond, new ReferenceSearch<AlwaysPositive, int>(root, secondHistory)
+            .RootScores(root, 1).Values.Max());
+        Assert.Equal(expectedFirst, warm.FindBestMove(root, firstHistory, 1, preferred, TestToken).Score);
+        Assert.Equal(expectedSecond, new ChessEngine<AlwaysPositive, int>()
+            .FindBestMove(root, secondHistory, 1, preferred, TestToken).Score);
+        Assert.Equal(expectedSecond, warm.FindBestMove(root, secondHistory, 1, preferred, TestToken).Score);
+    }
+
+    [Theory]
     [InlineData("4k1n1/8/8/8/8/8/8/4K1N1 b - - 8 5", "4k1n1/8/8/8/8/8/8/4K1N1 w - - 8 5", false)]
     [InlineData("4k3/8/8/8/8/8/8/4K2R w K - 8 5", "4k3/8/8/8/8/8/8/4K2R w - - 8 5", false)]
     [InlineData("4k3/8/8/3pP3/8/8/8/4K3 w - d6 8 5", "4k3/8/8/3pP3/8/8/8/4K3 w - - 8 5", false)]

@@ -138,10 +138,7 @@ public partial class MainWindow : Window
     }
 
     private Task StartGameAsync(GamePreferences preferences)
-    {
-        var game = new Game { TimeControl = Pgn.ParseTimeControl(preferences.PgnTimeControl) };
-        return SetGameAsync(game, null, preferences.HumanSide);
-    }
+        => SetGameAsync(preferences.CreateGame(), null, preferences.HumanSide);
 
     private async void OpenGame_Click(object? sender, EventArgs e)
         => await RunFileActionAsync("Could not open game", OpenGameAsync);

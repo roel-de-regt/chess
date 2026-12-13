@@ -14,6 +14,7 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
     private const int DefaultSearchDepth = 8;
     private const int StabilityScoreThreshold = 25;
     private const int Infinity = int.MaxValue;
+    private const int RepetitionThreshold = -900;
     
     private readonly TranspositionTable _table = new();
     private ulong[] _positionHistory = [];
@@ -127,63 +128,99 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
         return SearchRoot(position, depth, preferredMove, cancellationToken);
     }
 
-    private SearchResult SearchRoot(Position position, int depth, Move preferredMove, CancellationToken cancellationToken)
+private SearchResult SearchRoot(
+    Position position,
+    int depth,
+    Move preferredMove,
+    CancellationToken cancellationToken)
+{
+    cancellationToken.ThrowIfCancellationRequested();
+    _table.NextGeneration();
+
+    var statistics = new EngineStatistics();
+
+    var bestMove = Move.None;
+    var bestScore = int.MinValue;
+
+    var repetitionMove = Move.None;
+
+    var alpha = -Infinity;
+    var beta = Infinity;
+
+    if (IsThreefoldRepetition(position, _rootIndex))
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        _table.NextGeneration();
-        
-        var statistics = new EngineStatistics();
-        Move bestMove = Move.None;
-        var bestScore = int.MinValue;
-        
-        var alpha = -Infinity;
-        var beta = Infinity;
-        //var count = 1;
-        
-        if (IsThreefoldRepetition(position, _rootIndex))
-        {
-            // Callers still need a legal move when a draw can be claimed at the root.
-            using var moves = MoveGenerator.GetOrderedLegalMoves(position, preferredMove).GetEnumerator();
-            if (moves.MoveNext())
-                return new SearchResult(moves.Current, 0, statistics);
-            return new SearchResult(Move.None, position.State == PositionState.Checkmate ? -MateScore : 0, statistics);
-        }
+        using var moves = MoveGenerator
+            .GetOrderedLegalMoves(position, preferredMove)
+            .GetEnumerator();
 
-        var state = TEvaluator.Initialize(position);
-        foreach (var move in MoveGenerator.GetOrderedLegalMoves(position, preferredMove))
-        {
-            var nextState = TEvaluator.Update(position, state, move);
-            var nextPosition = position.MakeMove(move);
-            var score = -Search(nextPosition, nextState, depth - 1, 1, -beta, -alpha,
-                statistics, cancellationToken);
-            Debug.WriteLine($"{move.From} {move.To} {score} {alpha}");
-            if (score > bestScore)
-            {
-                bestScore = score;
-                bestMove = move;
-                if (score == MateScore - 1)
-                {
-                    break;
-                }
-                alpha = int.Max(alpha, bestScore);
-                //count = 1;
-            }
-            // else if (score == bestScore)
-            // {
-            //     Debug.WriteLine("Equal score");
-            //     if (Random.Shared.Next(++count) == 0)
-            //     {
-            //         bestMove = move;
-            //         Debug.WriteLine("Changed best move");                    
-            //     }
-            // }
-        }
-        if (bestMove.IsNone)
-            bestScore = position.State == PositionState.Checkmate ? -MateScore : 0;
+        if (moves.MoveNext())
+            return new SearchResult(moves.Current, 0, statistics);
 
-        return new SearchResult(bestMove, bestScore, statistics);
+        return new SearchResult(
+            Move.None,
+            position.State == PositionState.Checkmate
+                ? -MateScore
+                : 0,
+            statistics);
     }
 
+    var state = TEvaluator.Initialize(position);
+
+    foreach (var move in MoveGenerator.GetOrderedLegalMoves(
+                 position, preferredMove))
+    {
+        var nextPosition = position.MakeMove(move);
+
+        // Keep repetition moves separate from the search.
+        if (RecordAndCheckRepetition(nextPosition, 1))
+        {
+            if (repetitionMove.IsNone)
+                repetitionMove = move;
+
+            continue;
+        }
+
+        var nextState = TEvaluator.Update(position, state, move);
+
+        var score = -Search(
+            nextPosition,
+            nextState,
+            depth - 1,
+            1,
+            -beta,
+            -alpha,
+            statistics,
+            cancellationToken);
+
+        Debug.WriteLine(
+            $"{move.From} {move.To} {score} {alpha}");
+
+        if (score > bestScore)
+        {
+            bestScore = score;
+            bestMove = move;
+
+            if (score == MateScore - 1)
+                break;
+
+            alpha = int.Max(alpha, bestScore);
+        }
+    }
+
+    // Accept repetition only when no reasonable alternative exists.
+    if (!repetitionMove.IsNone &&
+        (bestMove.IsNone || bestScore < RepetitionThreshold))
+    {
+        return new SearchResult(repetitionMove, 0, statistics);
+    }
+
+    if (bestMove.IsNone)
+        bestScore = position.State == PositionState.Checkmate
+            ? -MateScore
+            : 0;
+
+    return new SearchResult(bestMove, bestScore, statistics);
+}
     private void InitializeHistory(Position position, ReadOnlySpan<ulong> history, int depth)
     {
         if (!history.IsEmpty && history[^1] != position.Hash)

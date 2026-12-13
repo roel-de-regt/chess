@@ -15,6 +15,7 @@ public partial class NewGameDialog : Window
         ("Blitz", [("3 min", "180"), ("3+2", "180+2"), ("5 min", "300"), ("5+3", "300+3")]),
         ("Rapid", [("10 min", "600"), ("10+5", "600+5"), ("15+10", "900+10")]),
         ("Classical", [("30 min", "1800"), ("30+20", "1800+20"), ("60+30", "3600+30")]),
+        ("Handicap", [("Human 15 min / Computer 5 min", GamePreferences.Human15Computer5)]),
         ("Hourglass", [("60 sec", "*60")])
     ];
 
