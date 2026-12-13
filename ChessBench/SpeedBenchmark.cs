@@ -102,7 +102,7 @@ public class SpeedBenchmark
 
     private (TimeSpan Duration, SearchResult result) Test(Position position)
     {
-        var engine = new ChessEngine<PositionalEvaluator, PositionalState>();
+        var engine = new ChessEngine<AdvancedEvaluator, EvaluationState>();
         
         var start = Stopwatch.GetTimestamp();
         var result = engine.FindBestMove(position, 4);

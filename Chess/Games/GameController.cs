@@ -74,7 +74,7 @@ public sealed class GameController : IDisposable
     }
 
     public GameController(Action<Action> dispatchClockEvent)
-        : this(dispatchClockEvent, static () => new ChessEngine<PositionalEvaluator, PositionalState>())
+        : this(dispatchClockEvent, static () => new ChessEngine<PositionEvaluator, EvaluationState>())
     {
     }
 

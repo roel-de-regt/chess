@@ -36,7 +36,7 @@ public class GameBenchmark
     public void Run()
     {
         Console.WriteLine("Running game benchmark");
-        var engine = new ChessEngine<PositionalEvaluator, PositionalState>();
+        var engine = new ChessEngine<AdvancedEvaluator, EvaluationState>();
         // engine.OnSearchProgress += (depth, statistics) =>
         // {
         //     Console.WriteLine($"    {statistics.Nodes} nodes, {statistics.QuiescenceNodes} quiescence nodes, {statistics.MaxPly} ply");

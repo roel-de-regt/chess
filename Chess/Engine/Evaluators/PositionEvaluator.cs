@@ -96,24 +96,8 @@ internal static class PieceSquareTables
     
 }
 
-public readonly record struct PositionalState(int Middlegame, int Endgame, int Phase)
+public readonly struct PositionEvaluator : IPositionEvaluator<EvaluationState>
 {
-    public int Score
-    {
-        get
-        {
-            var phase = Math.Min(Phase, 24);
-
-            return (Middlegame * phase +
-                    Endgame * (24 - phase)) / 24;
-        }
-    }
-}
-
-public readonly struct PositionalEvaluator : IPositionEvaluator<PositionalState>
-{
-    
-    
     [InlineArray(64)]
     private struct WeightBoard
     {
@@ -130,7 +114,7 @@ public readonly struct PositionalEvaluator : IPositionEvaluator<PositionalState>
 
     private static readonly PositionalWeight[] PositionalWeights = BuildTable();
     
-    public static PositionalState Initialize(Position position)
+    public static EvaluationState Initialize(Position position)
     {
         var midgame = 0;
         var endgame = 0;
@@ -144,10 +128,10 @@ public readonly struct PositionalEvaluator : IPositionEvaluator<PositionalState>
             phase += ToPhase(piece.Type);
         }
 
-        return new PositionalState(midgame, endgame, phase);
+        return new EvaluationState(midgame, endgame, phase);
     }
 
-    public static PositionalState Update(Position position, PositionalState state, Move move)
+    public static EvaluationState Update(Position position, EvaluationState state, Move move)
     {
         var (middlegame, endgame, phase) = state;
 
@@ -200,10 +184,10 @@ public readonly struct PositionalEvaluator : IPositionEvaluator<PositionalState>
             endgame += castleWeight.Endgame[move.To + 1] - castleWeight.Endgame[move.To - 2];
         }
 
-        return new PositionalState(middlegame, endgame, phase);
+        return new EvaluationState(middlegame, endgame, phase);
     }
 
-    public static int Evaluate(Position position, PositionalState state)
+    public static int Evaluate(Position position, EvaluationState state)
         => position.SideToMove.IsWhite ? state.Score : -state.Score;
 
     private static int ToPhase(PieceType pieceType)

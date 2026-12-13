@@ -97,6 +97,9 @@ public class KnightMoveGenerator
             knights &= knights - 1;
         }
     }
+
+    public static ulong GetAttacks(Square square)
+        => KnightAttacks[square];
     
     public static bool IsSquareAttacked(in Board board, Square square, Side bySide)
     {

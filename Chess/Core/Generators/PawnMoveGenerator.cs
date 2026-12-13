@@ -96,16 +96,17 @@ public static class PawnMoveGenerator
         }
     }
 
+    public static ulong GetAttacks(ulong pawns, Side bySide)
+        => bySide.IsWhite
+            ? ((pawns & ~FileA) << 7) | ((pawns & ~FileH) << 9)
+            : ((pawns & ~FileH) >> 7) | ((pawns & ~FileA) >> 9);
+
     public static bool IsSquareAttacked(in Board board, Square square, Side bySide)
     {
         var target = (ulong)square;
         var pawns = board.GetPieceMask(Piece.Create(bySide, PieceType.Pawn));
 
-        var sources = bySide.IsBlack
-            ? ((target & ~FileA) << 7) | ((target & ~FileH) << 9)
-            : ((target & ~FileH) >> 7) | ((target & ~FileA) >> 9);
-
-        return (sources & pawns) != 0;
+        return (GetAttacks(pawns, bySide) & target) != 0;
     }
     
     private static IEnumerable<Move> Emit(
