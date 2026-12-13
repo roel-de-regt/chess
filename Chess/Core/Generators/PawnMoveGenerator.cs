@@ -12,6 +12,7 @@ public static class PawnMoveGenerator
 
     private const ulong Rank2 = 0x000000000000FF00UL;
     private const ulong Rank5 = 0x000000FF00000000UL;
+    private const ulong Rank7 = 0x00FF000000000000UL;
     
     public static IEnumerable<Move> GetPseudoMoves(Position position, Square? fromFilter, MoveFilter filter)
     {
@@ -74,7 +75,7 @@ public static class PawnMoveGenerator
         // Emit all moves.
         if ((filter & MoveFilter.Quiet) != 0)
         {
-            foreach (var move in Emit(single, 8, black))
+            foreach (var move in Emit(single & ~Rank7, 8, black))
                 yield return move;
             foreach (var move in Emit(doubleStep, 16, black, MoveType.DoublePush))
                 yield return move;
@@ -82,6 +83,9 @@ public static class PawnMoveGenerator
 
         if ((filter & MoveFilter.Tactical) != 0)
         {
+            foreach (var move in Emit(single & Rank7, 8, black))
+                yield return move;
+
             foreach (var move in Emit(captureLeft, 7, black, MoveType.Capture))
                 yield return move;
 

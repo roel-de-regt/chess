@@ -82,8 +82,14 @@ public static class MoveGenerator
                 moves = expanded;
             }
 
-            var victim = move.IsEnPassant ? PieceType.Pawn : position[move.To].Type;
-            var score = (int)victim * 8 - (int)move.PieceMoving;
+            var victim = move switch
+            {
+                { IsEnPassant: true } => PieceType.Pawn,
+                { IsCapture: true } => position[move.To].Type,
+                _ => PieceType.None
+            };
+            var promotionGain = move.IsPromotion ? (int)move.Promotion - (int)PieceType.Pawn : 0;
+            var score = ((int)victim + promotionGain) * 8 - (int)move.PieceMoving;
             var index = count++;
             while (index > 0 && moves[index - 1].Score < score)
             {

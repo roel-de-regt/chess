@@ -1,6 +1,6 @@
 using Chess.Core;
 
-namespace Chess.Engine;
+namespace Chess.Engine.Search;
 
 public enum BoundType : byte
 {

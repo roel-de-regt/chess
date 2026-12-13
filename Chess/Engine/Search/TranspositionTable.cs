@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Chess.Engine;
+namespace Chess.Engine.Search;
 
 public class TranspositionTable
 {

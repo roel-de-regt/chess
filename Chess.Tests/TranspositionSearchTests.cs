@@ -1,9 +1,9 @@
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using Chess.Core;
 using Chess.Core.Notation;
 using Chess.Engine;
+using Chess.Engine.Search;
 using Xunit;
 using Material = Chess.Tests.SearchCorrectnessTests.Material;
 
@@ -23,10 +23,10 @@ public sealed class TranspositionSearchTests
         int alpha, int beta, BoundType bound, int cutoffAlpha, int cutoffBeta, int openAlpha, int openBeta)
     {
         var root = Fen.Parse("4k3/8/8/8/8/8/P7/4K3 w - - 0 1");
-        var engine = new ChessEngine<Material, int>();
-        var cold = Visit(engine, root, 1, 0, alpha, beta);
+        var table = new TranspositionTable();
+        var cold = Visit(table, root, 1, 0, alpha, beta);
         Assert.Equal(100, cold.Score);
-        Assert.True(Table(engine).TryGet(root.Hash, out var entry));
+        Assert.True(table.TryGet(root.Hash, out var entry));
         Assert.Equal(bound, entry.Bound);
         Assert.Equal(1, entry.Depth);
         if (bound == BoundType.Lower)
@@ -34,11 +34,11 @@ public sealed class TranspositionSearchTests
         else
             Assert.Equal(1 + MoveGenerator.GetLegalMoves(root).Count(), cold.Statistics.Nodes);
 
-        var cutoff = Visit(engine, root, 1, 0, cutoffAlpha, cutoffBeta);
+        var cutoff = Visit(table, root, 1, 0, cutoffAlpha, cutoffBeta);
         Assert.Equal(100, cutoff.Score);
         Assert.Equal(1, cutoff.Statistics.Nodes);
 
-        var open = Visit(engine, root, 1, 0, openAlpha, openBeta);
+        var open = Visit(table, root, 1, 0, openAlpha, openBeta);
         Assert.Equal(100, open.Score);
         Assert.Equal(bound == BoundType.Exact, open.Statistics.Nodes == 1);
     }
@@ -47,25 +47,25 @@ public sealed class TranspositionSearchTests
     public void ShallowerExactEntryCannotAnswerADeeperRequest()
     {
         var root = Fen.Parse("4k3/8/8/8/8/8/P7/4K3 w - - 0 1");
-        var engine = new ChessEngine<Material, int>();
-        Table(engine).Store(new TranspositionEntry
+        var table = new TranspositionTable();
+        table.Store(new TranspositionEntry
         {
             Hash = root.Hash, Depth = 1, Score = 77, Bound = BoundType.Exact
         });
 
-        Assert.Equal(77, Visit(engine, root, 1, 0).Score);
-        var deeper = Visit(engine, root, 2, 0);
+        Assert.Equal(77, Visit(table, root, 1, 0).Score);
+        var deeper = Visit(table, root, 2, 0);
         Assert.Equal(100, deeper.Score);
         Assert.True(deeper.Statistics.Nodes > 1);
-        Assert.True(Table(engine).TryGet(root.Hash, out var entry));
+        Assert.True(table.TryGet(root.Hash, out var entry));
         Assert.Equal(2, entry.Depth);
         Assert.Equal(100, entry.Score);
 
-        Table(engine).Store(new TranspositionEntry
+        table.Store(new TranspositionEntry
         {
             Hash = root.Hash, Depth = 1, Score = 77, Bound = BoundType.Upper
         });
-        Assert.Equal(100, Visit(engine, root, 2, 0).Score);
+        Assert.Equal(100, Visit(table, root, 2, 0).Score);
     }
 
     [Theory]
@@ -74,13 +74,13 @@ public sealed class TranspositionSearchTests
     public void CachedMateScoreAdjustsToTheProbePly(string fen, int depth, int firstScore, int reusedScore)
     {
         var root = Fen.Parse(fen);
-        var engine = new ChessEngine<Material, int>();
-        var first = Visit(engine, root, depth, 2);
+        var table = new TranspositionTable();
+        var first = Visit(table, root, depth, 2);
         Assert.Equal(firstScore, first.Score);
-        var reused = Visit(engine, root, depth, 4);
+        var reused = Visit(table, root, depth, 4);
         Assert.Equal(reusedScore, reused.Score);
         Assert.Equal(1, reused.Statistics.Nodes);
-        Assert.Equal(Visit(new ChessEngine<Material, int>(), root, depth, 4).Score, reused.Score);
+        Assert.Equal(Visit(new TranspositionTable(), root, depth, 4).Score, reused.Score);
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class TranspositionSearchTests
         string fen, int alpha, int beta, int expected, int minimumNodes)
     {
         var root = Fen.Parse(fen);
-        var result = Visit(new ChessEngine<Material, int>(), root, 0, 0, alpha, beta);
+        var result = Visit(new TranspositionTable(), root, 0, 0, alpha, beta);
         Assert.Equal(expected, result.Score);
         Assert.True(result.Statistics.QuiescenceNodes >= minimumNodes);
         if (minimumNodes == 1)
@@ -100,18 +100,15 @@ public sealed class TranspositionSearchTests
     }
 
     private static (int Score, EngineStatistics Statistics) Visit(
-        ChessEngine<Material, int> engine, Position position, int depth, int ply,
+        TranspositionTable table, Position position, int depth, int ply,
         int alpha = -200_000, int beta = 200_000)
     {
-        engine.FindBestMove(position, 0, TestToken);
+        var history = new PositionHistory();
+        history.Initialize(position, [], 0);
+        var search = new AlphaBetaSearch<Material, int>(history, new SearchCache(table));
         var statistics = new EngineStatistics();
-        var method = engine.GetType().GetMethod("Search", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var score = (int)method.Invoke(engine,
-            [position, Material.Initialize(position), depth, ply, alpha, beta, statistics, TestToken])!;
+        var score = search.Search(position, Material.Initialize(position), depth, ply,
+            alpha, beta, statistics, TestToken);
         return (score, statistics);
     }
-
-    private static TranspositionTable Table(ChessEngine<Material, int> engine)
-        => (TranspositionTable)engine.GetType().GetField("_table", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(engine)!;
 }

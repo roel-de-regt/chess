@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Chess.Core;
 using Chess.Core.Notation;
 using Chess.Engine;
+using Chess.Engine.Search;
 using Chess.Games;
 using Chess.Games.Notation;
 using ChessUCI;
@@ -46,15 +46,15 @@ public sealed class RepetitionTests
     public void HypotheticalAndMixedPathsCountOnlyCurrentAncestors()
     {
         var line = PlayLine(Knights, $"{KnightCycle} {KnightCycle}");
-        var engine = new ChessEngine<WhiteWins, int>();
+        var positionHistory = new PositionHistory();
 
         foreach (var rootIndex in new[] { 0, 4 })
         {
             var root = line[rootIndex];
-            Initialize(engine, root, Hashes(line[..(rootIndex + 1)]));
+            positionHistory.Initialize(root, Hashes(line[..(rootIndex + 1)]), 0);
             for (var index = rootIndex + 1; index < 8; index++)
-                Assert.False(Record(engine, line[index], index - rootIndex));
-            Assert.True(Record(engine, line[8], 8 - rootIndex));
+                Assert.False(positionHistory.RecordAndCheckRepetition(line[index], index - rootIndex));
+            Assert.True(positionHistory.RecordAndCheckRepetition(line[8], 8 - rootIndex));
 
             // Replace the previous occurrence on a sibling branch. Its old descendants
             // still occupy the buffer until visited again.
@@ -63,7 +63,7 @@ public sealed class RepetitionTests
                 var otherLine = PlayLine(Knights, "g1h3 g8f6 h3f4 f6g8 f4h3 g8f6 h3g1 f6g8");
                 Assert.Equal(line[8].Hash, otherLine[8].Hash);
                 for (var index = 1; index <= 8; index++)
-                    Assert.False(Record(engine, otherLine[index], index));
+                    Assert.False(positionHistory.RecordAndCheckRepetition(otherLine[index], index));
             }
         }
     }
@@ -72,10 +72,10 @@ public sealed class RepetitionTests
     public void SearchPathCanGrowBeyondTheInitialReservation()
     {
         var line = PlayLine(Knights, string.Join(' ', Enumerable.Repeat(KnightCycle, 20)));
-        var engine = new ChessEngine<WhiteWins, int>();
-        Initialize(engine, line[0], []);
+        var positionHistory = new PositionHistory();
+        positionHistory.Initialize(line[0], [], 0);
         for (var ply = 1; ply < line.Length; ply++)
-            Assert.Equal(ply >= 8, Record(engine, line[ply], ply));
+            Assert.Equal(ply >= 8, positionHistory.RecordAndCheckRepetition(line[ply], ply));
     }
 
     [Fact]
@@ -104,24 +104,22 @@ public sealed class RepetitionTests
     public void RegularRepetitionPrecedesCachedNonDrawAndIsNeverStoredDirectly()
     {
         var line = PlayLine(Knights, $"{KnightCycle} {KnightCycle}");
-        var engine = new ChessEngine<WhiteWins, int>();
         var target = line[^1];
-        Initialize(engine, line[^2], Hashes(line[..^1]));
-        var table = GetTable(engine);
+        var history = new PositionHistory();
+        history.Initialize(line[^2], Hashes(line[..^1]), 0);
+        var table = new TranspositionTable();
+        var search = new AlphaBetaSearch<WhiteWins, int>(history, new SearchCache(table));
 
-        Assert.Equal(0, Invoke<int>(engine, "Search",
-            target, WhiteAdvantage, 1, 1, -1000, 1000, new EngineStatistics(), TestToken));
+        Assert.Equal(0, search.Search(target, WhiteAdvantage, 1, 1, -1000, 1000, new EngineStatistics(), TestToken));
         Assert.False(table.TryGet(target.Hash, out _));
 
         table.Store(new TranspositionEntry { Hash = target.Hash, Bound = BoundType.Exact, Score = 77, Depth = 1 });
-        Assert.Equal(0, Invoke<int>(engine, "Search",
-            target, WhiteAdvantage, 1, 1, -1000, 1000, new EngineStatistics(), TestToken));
+        Assert.Equal(0, search.Search(target, WhiteAdvantage, 1, 1, -1000, 1000, new EngineStatistics(), TestToken));
         Assert.True(table.TryGet(target.Hash, out var entry));
         Assert.Equal(77, entry.Score);
 
-        Initialize(engine, line[^2], Hashes(line[^2..^1]));
-        Assert.Equal(77, Invoke<int>(engine, "Search",
-            target, WhiteAdvantage, 1, 1, -1000, 1000, new EngineStatistics(), TestToken));
+        history.Initialize(line[^2], Hashes(line[^2..^1]), 0);
+        Assert.Equal(77, search.Search(target, WhiteAdvantage, 1, 1, -1000, 1000, new EngineStatistics(), TestToken));
     }
 
     [Fact]
@@ -130,21 +128,21 @@ public sealed class RepetitionTests
         const string cycle = "e8f8 f1e1 f8e8 e1f1";
         var line = PlayLine("k3r3/8/8/8/8/8/8/5K2 b - - 0 1", $"{cycle} e8f8 f1e1 f8e8");
         var root = line[^1];
-        var engine = new ChessEngine<AlwaysPositive, int>();
         Assert.Equal(PositionState.InCheck, root.State);
         Assert.False(FindMove(root, "e1f1").IsCapture);
-        Initialize(engine, root, Hashes(line));
+        var history = new PositionHistory();
+        history.Initialize(root, Hashes(line), 0);
+        var table = new TranspositionTable();
+        var search = new AlphaBetaSearch<AlwaysPositive, int>(history, new SearchCache(table));
 
         var statistics = new EngineStatistics();
-        Assert.Equal(0, Invoke<int>(engine, "Quiescence",
-            root, WhiteAdvantage, 0, -1000, 0, statistics, TestToken));
+        Assert.Equal(0, search.Quiescence(root, WhiteAdvantage, 0, -1000, 0, statistics, TestToken));
         Assert.True(statistics.QuiescenceNodes > 1);
-        Assert.False(GetTable(engine).TryGet(line[0].Hash, out _));
+        Assert.False(table.TryGet(line[0].Hash, out _));
 
-        var withoutHistory = new ChessEngine<AlwaysPositive, int>();
-        Initialize(withoutHistory, root, []);
-        Assert.Equal(-WhiteAdvantage, Invoke<int>(withoutHistory, "Quiescence",
-            root, WhiteAdvantage, 0, -1000, 0, new EngineStatistics(), TestToken));
+        history.Initialize(root, [], 0);
+        var withoutHistory = new AlphaBetaSearch<AlwaysPositive, int>(history, new SearchCache(new TranspositionTable()));
+        Assert.Equal(-WhiteAdvantage, withoutHistory.Quiescence(root, WhiteAdvantage, 0, -1000, 0, new EngineStatistics(), TestToken));
     }
 
     [Theory]
@@ -183,19 +181,19 @@ public sealed class RepetitionTests
     {
         var earlier = Fen.Parse(earlierFen);
         var current = Fen.Parse(currentFen);
-        var engine = new ChessEngine<WhiteWins, int>();
+        var positionHistory = new PositionHistory();
         // Isolate hash identity from move legality when varying one position field.
         var history = new ulong[9];
         history[0] = history[4] = earlier.Hash;
         history[8] = current.Hash;
-        Initialize(engine, current, history);
+        positionHistory.Initialize(current, history, 0);
 
-        Assert.Equal(repeated, Record(engine, current, 0));
+        Assert.Equal(repeated, positionHistory.RecordAndCheckRepetition(current, 0));
 
         history[0] = history[4] = 0;
         history[1] = history[5] = current.Hash;
-        Initialize(engine, current, history);
-        Assert.False(Record(engine, current, 0));
+        positionHistory.Initialize(current, history, 0);
+        Assert.False(positionHistory.RecordAndCheckRepetition(current, 0));
     }
 
     [Theory]
@@ -209,9 +207,9 @@ public sealed class RepetitionTests
         var history = new ulong[9];
         history[0] = history[4] = history[8] = current.Hash;
 
-        var engine = new ChessEngine<WhiteWins, int>();
-        Initialize(engine, current, history);
-        Assert.False(Record(engine, current, 0));
+        var positionHistory = new PositionHistory();
+        positionHistory.Initialize(current, history, 0);
+        Assert.False(positionHistory.RecordAndCheckRepetition(current, 0));
     }
 
     [Fact]
@@ -244,10 +242,13 @@ public sealed class RepetitionTests
         Assert.True(result.BestMove.IsNone);
         Assert.Equal(rootScore, result.Score);
 
+        var positionHistory = new PositionHistory();
+        positionHistory.Initialize(position, history, 2);
+        var search = new AlphaBetaSearch<WhiteWins, int>(positionHistory, new SearchCache(new TranspositionTable()));
         foreach (var depth in new[] { 0, 1 })
-            Assert.Equal(rootScore == 0 ? 0 : rootScore + 1, Invoke<int>(engine, "Search",
+            Assert.Equal(rootScore == 0 ? 0 : rootScore + 1, search.Search(
                 position, WhiteAdvantage, depth, 1, -1000, 1000, new EngineStatistics(), TestToken));
-        Assert.Equal(rootScore, Invoke<int>(engine, "Quiescence",
+        Assert.Equal(rootScore, search.Quiescence(
             position, WhiteAdvantage, 0, -1000, 1000, new EngineStatistics(), TestToken));
     }
 
@@ -316,23 +317,6 @@ public sealed class RepetitionTests
         => Assert.Single(MoveGenerator.GetLegalMoves(position), move => move.ToString() == notation);
 
     private static ulong[] Hashes(Position[] positions) => positions.Select(position => position.Hash).ToArray();
-
-    // Span parameters cannot be invoked by reflection. A depth-zero iterative request
-    // initializes the real engine buffer without visiting any search nodes.
-    private static void Initialize<T>(ChessEngine<T, int> engine, Position root, ulong[] history)
-        where T : struct, IPositionEvaluator<int>
-        => engine.FindBestMove(root, history, 0, TestToken);
-
-    private static bool Record(object engine, Position position, int ply)
-        => Invoke<bool>(engine, "RecordAndCheckRepetition", position, ply);
-
-    private static TResult Invoke<TResult>(object engine, string name, params object[] arguments)
-        => (TResult)engine.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(engine, arguments)!;
-
-    private static TranspositionTable GetTable(object engine)
-        => (TranspositionTable)engine.GetType().GetField("_table", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(engine)!;
 
     private readonly struct WhiteWins : IPositionEvaluator<int>
     {

@@ -53,6 +53,24 @@ public sealed class SearchCorrectnessTests
     }
 
     [Fact]
+    public void TacticalOrderingScoresCaptureAndQuietPromotionsByPieceType()
+    {
+        var root = Fen.Parse("1r5k/P7/8/8/8/8/8/4K3 w - - 0 1");
+        var promotions = MoveGenerator.GetOrderedLegalMoves(root, filter: MoveFilter.Tactical).ToArray();
+        foreach (var group in promotions.GroupBy(move => move.IsCapture))
+        {
+            var ordered = group.ToArray();
+            Assert.Equal(new[] { PieceType.Queen, PieceType.Rook, PieceType.Bishop, PieceType.Knight },
+                ordered.Select(move => move.Promotion));
+            Assert.True(ordered.Zip(ordered.Skip(1), (higher, lower) => higher.Score > lower.Score).All(ranked => ranked));
+        }
+
+        Assert.Equal(8, promotions.Length);
+        Assert.True(promotions.Single(move => move.ToString() == "a7b8q").Score >
+                    promotions.Single(move => move.ToString() == "a7a8q").Score);
+    }
+
+    [Fact]
     public void FixedDepthAndIterativeResultsMatchExhaustiveSearch()
     {
         var engine = new ChessEngine<Material, int>();
