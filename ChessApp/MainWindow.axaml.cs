@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -50,6 +51,8 @@ public partial class MainWindow : Window
         Header = "Game Notation",
         ToggleType = MenuItemToggleType.CheckBox
     };
+    private readonly Dictionary<int, NativeMenuItem> _animationSpeeds = new();
+    private bool _syncingNotation;
     private readonly DispatcherTimer _clockDisplayTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly string _preferencesPath;
     private GamePreferences _gamePreferences = GamePreferences.Default;
@@ -72,10 +75,31 @@ public partial class MainWindow : Window
             Header = "Move",
             Menu = new NativeMenu { Items = { _undoMoveMenuItem, _redoMoveMenuItem } }
         };
+        var animationMenu = new NativeMenu();
+        foreach (var (name, milliseconds) in new[] { ("Off", 0), ("Fast", 100), ("Normal", 175), ("Slow", 300) })
+        {
+            var item = new NativeMenuItem { Header = name, ToggleType = MenuItemToggleType.Radio };
+            item.Click += async (_, _) =>
+            {
+                _gamePreferences = _gamePreferences with { MoveAnimationMs = milliseconds };
+                ApplyAnimationSpeed();
+                await SavePreferencesAsync();
+            };
+            _animationSpeeds.Add(milliseconds, item);
+            animationMenu.Items.Add(item);
+        }
+
         var optionsMenu = new NativeMenuItem
         {
             Header = "Options",
-            Menu = new NativeMenu { Items = { _playWhiteMenuItem, _playBlackMenuItem } }
+            Menu = new NativeMenu
+            {
+                Items =
+                {
+                    _playWhiteMenuItem, _playBlackMenuItem, new NativeMenuItemSeparator(),
+                    new NativeMenuItem { Header = "Move Animation", Menu = animationMenu }
+                }
+            }
         };
         var menu = NativeMenu.GetMenu(this)!;
         menu.Items.Insert(1, moveMenu);
@@ -93,7 +117,7 @@ public partial class MainWindow : Window
 
         GameNotation.PropertyChanged += (_, change) =>
         {
-            if (change.Property == Controls.GameNotationControl.CurrentPositionProperty && GameNotation.IsVisible)
+            if (!_syncingNotation && change.Property == Controls.GameNotationControl.CurrentPositionProperty && GameNotation.IsVisible)
                 DisplayBoard();
         };
         GameNotation.PositionSelected += (_, position) => _controller.ResumeAfterComputerMove(position);
@@ -121,6 +145,7 @@ public partial class MainWindow : Window
     {
         Opened -= OnOpened;
         _gamePreferences = GamePreferences.Load(_preferencesPath);
+        ApplyAnimationSpeed();
         SetGameNotationVisible(_gamePreferences.ShowGameNotation);
         await StartGameAsync(_gamePreferences);
     }
@@ -256,6 +281,21 @@ public partial class MainWindow : Window
         var visible = !GameNotation.IsVisible;
         SetGameNotationVisible(visible);
         _gamePreferences = _gamePreferences with { ShowGameNotation = visible };
+        await SavePreferencesAsync();
+    }
+
+    private void ApplyAnimationSpeed()
+    {
+        ChessBoard.FinishAnimation();
+        var speed = _animationSpeeds.ContainsKey(_gamePreferences.MoveAnimationMs)
+            ? _gamePreferences.MoveAnimationMs : GamePreferences.Default.MoveAnimationMs;
+        ChessBoard.MoveDuration = TimeSpan.FromMilliseconds(speed);
+        foreach (var (duration, item) in _animationSpeeds)
+            item.IsChecked = duration == speed;
+    }
+
+    private async Task SavePreferencesAsync()
+    {
         try
         {
             _gamePreferences.Save(_preferencesPath);
@@ -308,20 +348,29 @@ public partial class MainWindow : Window
                          ReferenceEquals(GameNotation.CurrentPosition, _livePosition);
 
         _livePosition = _controller.CurrentPosition;
-        GameNotation.Game = _controller.Game;
-        if (followLive)
-            GameNotation.CurrentPosition = _livePosition;
+        _syncingNotation = true;
+        try
+        {
+            GameNotation.Game = _controller.Game;
+            if (followLive)
+                GameNotation.CurrentPosition = _livePosition;
+        }
+        finally
+        {
+            _syncingNotation = false;
+        }
 
-        DisplayBoard();
+        DisplayBoard(animate: followLive);
     }
 
     private void NavigateGame(Action navigate)
     {
+        ChessBoard.FinishAnimation();
         navigate();
         GameNotation.CurrentPosition = _controller.CurrentPosition;
     }
 
-    private void DisplayBoard()
+    private void DisplayBoard(bool animate = false)
     {
         var position = DisplayedPosition;
         var isLive = ReferenceEquals(position, _controller.CurrentPosition);
@@ -329,7 +378,8 @@ public partial class MainWindow : Window
         _redoMoveMenuItem.IsEnabled = _controller.CanRedoMove;
         ChessBoard.DisplayTurn(position, isLive ? _controller.TimedOutSide : null,
             waitingForComputer: isLive && _controller.IsThinking,
-            canHumanMove: isLive && _controller.CanHumanMove);
+            canHumanMove: isLive && _controller.CanHumanMove,
+            animate: animate && isLive && !_controller.IsClockPaused);
         ChessBoard.SetPositionVisible(!_controller.IsClockPaused);
         DisplayGameResult();
         DisplayClock();

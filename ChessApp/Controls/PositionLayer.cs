@@ -18,7 +18,6 @@ public sealed class PositionLayer : Control
     }
     
     private BoardGeometry? _geometry;
-    private Position? _position;
     private readonly List<OccupiedSquare> _occupiedSquares = new(32);
 
     private OccupiedSquare? _dragObject;
@@ -31,7 +30,7 @@ public sealed class PositionLayer : Control
 
     public void SetPosition(Position position)
     {
-        _position = position;
+        _dragObject = null;
         _occupiedSquares.Clear();
         foreach (var (square, piece) in position.GetPieces())
         {
@@ -46,13 +45,52 @@ public sealed class PositionLayer : Control
         InvalidateVisual();
     }
 
-    public void DragStart(Square square, BoardPoint point)
+    internal bool IsDragging => _dragObject is not null;
+
+    // Draw moving pieces last, above any capture still on the starting board.
+    private OccupiedSquare BringToFront(Square square)
     {
         var index = _occupiedSquares.FindIndex(os => os.Square == square);
         var occupiedSquare = _occupiedSquares[index];
         _occupiedSquares.RemoveAt(index);
         _occupiedSquares.Add(occupiedSquare);
-         occupiedSquare.Point = point;
+        return occupiedSquare;
+    }
+
+    internal Action<double> PrepareSlide(Move move, bool reverse)
+    {
+        Action<double> Slide(Square from, Square to)
+        {
+            if (reverse) (from, to) = (to, from);
+            var piece = BringToFront(from);
+            BoardPoint start = from;
+            BoardPoint end = to;
+            return progress => piece.Point = new BoardPoint(
+                start.File + (end.File - start.File) * progress,
+                start.Rank + (end.Rank - start.Rank) * progress);
+        }
+
+        Action<double>? rook = null;
+        if (move.IsCastling)
+        {
+            var rank = move.From.Rank;
+            rook = Slide(new Square(move.IsKingSideCastling ? 7 : 0, rank),
+                         new Square(move.IsKingSideCastling ? 5 : 3, rank));
+        }
+
+        var mover = Slide(move.From, move.To);
+        return progress =>
+        {
+            rook?.Invoke(progress);
+            mover(progress);
+            InvalidateVisual();
+        };
+    }
+
+    public void DragStart(Square square, BoardPoint point)
+    {
+        var occupiedSquare = BringToFront(square);
+        occupiedSquare.Point = point;
         _dragObject = occupiedSquare;
         InvalidateVisual();
     }

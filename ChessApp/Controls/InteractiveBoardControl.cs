@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Avalonia.Controls;
 using Chess.Core;
 using Chess.Extensions;
 using Chess.Games;
@@ -14,6 +15,13 @@ public class InteractiveBoardControl : StaticBoardControl
     private readonly PointerLayer _pointerLayer = new();
     private GamePosition? _displayedPosition;
     private bool _waitingForComputer;
+    private GamePosition? _dropSource;
+    private readonly Queue<(GameMove Move, bool Reverse)> _slides = new();
+    private Action<double>? _slide;
+    private TimeSpan? _startedAt;
+    private bool _framePending;
+
+    public TimeSpan MoveDuration { get; set; } = TimeSpan.FromMilliseconds(175);
 
     private Square? _selectedSquare;
     private List<Move>? _possibleMoves;
@@ -23,6 +31,11 @@ public class InteractiveBoardControl : StaticBoardControl
 
     public InteractiveBoardControl()
     {
+        DetachedFromVisualTree += (_, _) =>
+        {
+            FinishAnimation();
+            _framePending = false;
+        };
         Children.Add(_promotionLayer);
         _promotionLayer.PromotionSelected += OnPromotionSelected;
         _promotionLayer.PromotionCancelled += OnPromotionCancelled;
@@ -38,15 +51,18 @@ public class InteractiveBoardControl : StaticBoardControl
 
     public override void Display(Position position, Move? lastMove, Side? timedOutSide = null)
     {
+        CancelSlides();
         _displayedPosition = null;
         _waitingForComputer = false;
         ResetInteraction();
         base.Display(position, lastMove, timedOutSide);
     }
 
-    public void DisplayTurn(GamePosition position, Side? timedOutSide, bool waitingForComputer, bool canHumanMove)
+    public void DisplayTurn(GamePosition position, Side? timedOutSide, bool waitingForComputer, bool canHumanMove,
+        bool animate = true)
     {
-        var samePosition = ReferenceEquals(position, _displayedPosition);
+        var previous = _displayedPosition;
+        var samePosition = ReferenceEquals(position, previous);
         var engineReplied = _waitingForComputer && canHumanMove &&
             ReferenceEquals(position.IncomingMove?.From, _displayedPosition);
         var selectedSquare = (waitingForComputer || canHumanMove) && (samePosition || engineReplied)
@@ -57,9 +73,102 @@ public class InteractiveBoardControl : StaticBoardControl
         _displayedPosition = position;
         _waitingForComputer = waitingForComputer;
         IsHitTestVisible = waitingForComputer || canHumanMove;
-        base.Display(position.Position, position.IncomingMove?.Move, timedOutSide);
+        _selectedSquare = selectedSquare;
 
-        if (selectedSquare is { } square && IsSelectable(square))
+        if (animate && previous is not null && previous != _dropSource && timedOutSide is null &&
+            MoveDuration > TimeSpan.Zero && TopLevel.GetTopLevel(this) is { } window)
+        {
+            if (samePosition && _slide is not null) return;
+            if (!samePosition && QueueTransition(previous, position))
+            {
+                if (_slide is null) StartSlide(window);
+                return;
+            }
+        }
+
+        ShowPosition(position, timedOutSide);
+    }
+
+    private bool QueueTransition(GamePosition from, GamePosition to)
+    {
+        var reverse = from.Ply > to.Ply;
+        var earlier = reverse ? to : from;
+        var later = reverse ? from : to;
+        if (later.IncomingMove is not { } last) return false;
+
+        // Only a consecutive forward move (e.g. an instant book reply) queues behind a live slide.
+        if (reverse || last.From != earlier)
+            CancelSlides();
+
+        if (last.From == earlier)
+        {
+            _slides.Enqueue((last, reverse));
+            return true;
+        }
+
+        // Undo and redo can traverse a full turn.
+        if (last.From.IncomingMove is not { } first || first.From != earlier)
+            return false;
+
+        _slides.Enqueue((reverse ? last : first, reverse));
+        _slides.Enqueue((reverse ? first : last, reverse));
+        return true;
+    }
+
+    private void StartSlide(TopLevel window)
+    {
+        var (move, reverse) = _slides.Dequeue();
+        var source = reverse ? move.To : move.From;
+        base.Display(source.Position, move.Move);
+        _slide = PositionLayer.PrepareSlide(move.Move, reverse);
+        _startedAt = null;
+        RequestFrame(window);
+    }
+
+    private void RequestFrame(TopLevel window)
+    {
+        if (_framePending) return;
+        _framePending = true;
+        window.RequestAnimationFrame(AdvanceSlide);
+    }
+
+    private void AdvanceSlide(TimeSpan timestamp)
+    {
+        _framePending = false;
+        if (_slide is null || TopLevel.GetTopLevel(this) is not { } window) return;
+
+        _startedAt ??= timestamp;
+        var t = (timestamp - _startedAt.Value) / MoveDuration;
+        if (t < 1)
+        {
+            _slide(t * t * (3 - 2 * t));
+            RequestFrame(window);
+        }
+        else if (_slides.Count > 0)
+            StartSlide(window);
+        else
+            FinishAnimation();
+    }
+
+    private void CancelSlides()
+    {
+        _slide = null;
+        _slides.Clear();
+    }
+
+    internal void FinishAnimation()
+    {
+        if (_slide is not null && _displayedPosition is { } position)
+            ShowPosition(position, null);
+    }
+
+    private void ShowPosition(GamePosition position, Side? timedOutSide)
+    {
+        CancelSlides();
+        var selected = _selectedSquare;
+        _selectedSquare = null;
+        base.Display(position.Position, position.IncomingMove?.Move, timedOutSide);
+        if (selected is { } square && IsSelectable(square))
             SelectPiece(square);
     }
 
@@ -102,6 +211,8 @@ public class InteractiveBoardControl : StaticBoardControl
     
     private bool OnSquarePressed(Square square, BoardPoint point)
     {
+        // Hit-test against the live position even during a queued reply.
+        FinishAnimation();
         if (FindMoveTarget(square, out _)) return false;
         if (!IsSelectable(square))
         {
@@ -200,8 +311,16 @@ public class InteractiveBoardControl : StaticBoardControl
 
     private void MakeMove(Move move)
     {
+        _dropSource = PositionLayer.IsDragging ? _displayedPosition : null;
         PositionLayer.DragFinish(move.To);
-        MoveRequested?.Invoke(this, move);
+        try
+        {
+            MoveRequested?.Invoke(this, move);
+        }
+        finally
+        {
+            _dropSource = null;
+        }
         _selectedSquare = null;
         _possibleMoves = null;
         RefreshHighlights();

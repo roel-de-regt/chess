@@ -9,7 +9,7 @@ using Chess.Games.Notation;
 namespace ChessApp;
 
 internal sealed record GamePreferences(string PgnTimeControl, Side HumanSide, bool ShowGameNotation = false,
-    string? OpeningBookPath = null, int MaxBookPly = 16)
+    string? OpeningBookPath = null, int MaxBookPly = 16, int MoveAnimationMs = 175)
 {
     internal const string Human15Computer5 = "human15-computer5";
 
