@@ -83,6 +83,8 @@ public sealed class Position
     public bool WhiteQueenSideCastleAllowed => (CastlingRights & CastlingRights.WhiteQueenSide) != 0;
     public bool BlackKingSideCastleAllowed  => (CastlingRights & CastlingRights.BlackKingSide) != 0;
     public bool BlackQueenSideCastleAllowed => (CastlingRights & CastlingRights.BlackQueenSide) != 0;
+    // A geometrically possible capture can still expose the king.
+    internal Square? PseudoLegalEnPassantSquare { get; private set; }
     public Square? EnPassantSquare { get; }
     
     public Square KingSquare => SideToMove.IsWhite ? _board.WhiteKingSquare : _board.BlackKingSquare;
@@ -206,6 +208,7 @@ public sealed class Position
         if (capturers == 0)
             return null;
 
+        PseudoLegalEnPassantSquare = target;
         var king = KingSquare;
         while (capturers != 0)
         {

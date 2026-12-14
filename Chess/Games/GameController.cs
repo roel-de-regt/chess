@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Chess.Books;
 using Chess.Core;
 using Chess.Engine;
 using Chess.Engine.Evaluators;
@@ -17,6 +18,7 @@ public enum PlayerType
 
 public sealed class GameController : IDisposable
 {
+    public OpeningBook OpeningBook { get; } = new();
     private IChessEngine? _engine;
     private readonly Func<IChessEngine> _createEngine;
     private GamePosition? _finishedLineEnd;
@@ -121,6 +123,7 @@ public sealed class GameController : IDisposable
     public Task LoadGameAsync(Game game, Side? humanSide)
     {
         ArgumentNullException.ThrowIfNull(game);
+        OpeningBook.Release();
         CancelSearch();
         if (humanSide is { } side)
         {
@@ -224,7 +227,7 @@ public sealed class GameController : IDisposable
         }
 
         _redo.Clear();
-        if (TryApplyMove(move))
+        if (TryApplyMove(move, MoveOrigin.Human))
             CurrentPosition.IncomingMove!.PromoteVariation(toMainLine: true);
         return ContinueTurnsAsync();
     }
@@ -277,6 +280,7 @@ public sealed class GameController : IDisposable
     private void Navigate(GamePosition position, bool browsing)
     {
         CancelSearch();
+        OpeningBook.Release();
         CurrentPosition = position;
         _browsing = browsing;
         RestoreClock();
@@ -309,7 +313,6 @@ public sealed class GameController : IDisposable
         using var search = new CancellationTokenSource();
         _search = search;
         var token = search.Token;
-        var engine = _engine ??= _createEngine();
 
         try
         {
@@ -317,6 +320,16 @@ public sealed class GameController : IDisposable
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
                 var position = CurrentPosition;
+                token.ThrowIfCancellationRequested();
+                if (OpeningBook.ChooseMove(position) is { } bookMove)
+                {
+                    _redo.Clear();
+                    TryApplyMove(bookMove, MoveOrigin.OpeningBook);
+                    UpdateTurn();
+                    continue;
+                }
+
+                var engine = _engine ??= _createEngine();
                 var history = position.GetPositionHistory();
                 var clock = _clock;
                 var result = await Task.Run(() =>
@@ -335,7 +348,7 @@ public sealed class GameController : IDisposable
                     throw new InvalidOperationException("The computer did not return a move for the current position.");
 
                 _redo.Clear();
-                TryApplyMove(result.BestMove);
+                TryApplyMove(result.BestMove, MoveOrigin.Search);
                 UpdateTurn();
             }
 
@@ -358,13 +371,16 @@ public sealed class GameController : IDisposable
         }
     }
 
-    private bool TryApplyMove(Move move)
+    private bool TryApplyMove(Move move, MoveOrigin origin)
     {
         var state = _clock?.MakeMove();
         if (state is not null && _clock!.SideToMove == CurrentPosition.Position.SideToMove)
             return false;
 
-        CurrentPosition = CurrentPosition.PlayContinuation(move).To;
+        CurrentPosition = CurrentPosition.PlayContinuation(move, origin).To;
+        // A book reply may end the line before the next computer turn.
+        if (OpeningBook.IsOpen && CurrentPlayer == PlayerType.Human)
+            OpeningBook.GetCandidates(CurrentPosition);
         if (state is not null)
             CurrentPosition.ClockState = state;
         return true;
@@ -435,6 +451,7 @@ public sealed class GameController : IDisposable
         }
 
         CancelSearch();
+        OpeningBook.Release();
         CurrentPosition = survivingPosition;
         _browsing = true;
         RestoreClock();
@@ -475,6 +492,7 @@ public sealed class GameController : IDisposable
 
     private void FinishGame(GameResult result, GameTermination termination)
     {
+        OpeningBook.Release();
         Game.SetResult(result, termination);
         _finishedLineEnd = GetMainLineEnd();
         _awaitingFirstTouch = false;
@@ -521,6 +539,7 @@ public sealed class GameController : IDisposable
 
     public void Dispose()
     {
+        OpeningBook.Dispose();
         Game.Changed -= OnGameChanged;
         CancelSearch();
         _clock?.Dispose();

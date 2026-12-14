@@ -53,8 +53,10 @@ public sealed class GameAdjudicationTests
         Assert.False(controller.IsClockRunning);
     }
 
-    [Fact]
-    public async Task ComputerRepetitionPreventsTheNextSearch()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ComputerRepetitionPreventsTheNextSearch(bool missingBook)
     {
         var engine = new RepeatEngine();
         using var controller = new GameController(action => action(), () => engine)
@@ -63,10 +65,12 @@ public sealed class GameAdjudicationTests
             BlackPlayer = PlayerType.Computer
         };
         var game = new Game();
+        if (missingBook) controller.OpeningBook.Configure(Guid.NewGuid().ToString());
         Append(game.InitialPosition, Cycle.Concat(Cycle[..^1]));
 
         await controller.LoadGameAsync(game);
 
+        Assert.Equal(MoveOrigin.Search, controller.CurrentPosition.IncomingMove!.Origin);
         Assert.Equal(1, engine.Searches);
         AssertDraw(game);
         Assert.Equal(3, controller.CurrentPosition.RepetitionCount);

@@ -16,9 +16,12 @@ public sealed class GamePosition
     : this(incomingMove.From.Game, incomingMove.From.Position.MakeMove(incomingMove.Move))
     {
         IncomingMove = incomingMove;
+        Ply = incomingMove.From.Ply + 1;
     }
     
     private readonly List<GameMove> _alternatives = [];
+
+    public int Ply { get; }
 
     public Game Game { get; }
     
@@ -68,10 +71,12 @@ public sealed class GamePosition
         return history;
     }
 
-    public GameMove AddContinuation(Move move)
+    public GameMove AddContinuation(Move move) => AddContinuation(move, MoveOrigin.Unknown);
+
+    private GameMove AddContinuation(Move move, MoveOrigin origin)
     {
         if (Continuation is not null) throw new InvalidOperationException();
-        var continuation = new GameMove(this, move);
+        var continuation = new GameMove(this, move) { Origin = origin };
         Continuation = continuation;
         Game.NotifyChanged();
         return continuation;
@@ -86,13 +91,20 @@ public sealed class GamePosition
         return alternative;
     }
 
-    internal GameMove PlayContinuation(Move move)
+    internal GameMove PlayContinuation(Move move, MoveOrigin origin)
     {
         if (Continuation is not { } previous)
-            return AddContinuation(move);
+            return AddContinuation(move, origin);
 
         if (previous.Move == move)
+        {
+            if (previous.Origin != origin)
+            {
+                previous.Origin = origin;
+                Game.NotifyChanged();
+            }
             return previous;
+        }
 
         var existing = _alternatives.Find(alternative => alternative.Move == move);
         if (existing is not null)
@@ -106,6 +118,7 @@ public sealed class GamePosition
             Continuation = existing;
         }
 
+        existing.Origin = origin;
         Game.NotifyChanged();
         return existing;
     }

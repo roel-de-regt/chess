@@ -4,6 +4,8 @@ using Chess.Core;
 
 namespace Chess.Games;
 
+public enum MoveOrigin { Unknown, Human, Search, OpeningBook }
+
 public sealed class GameMove
 {
     public GameMove(GamePosition from, Move move)
@@ -13,6 +15,8 @@ public sealed class GameMove
         To = new GamePosition(this);
     }
     
+    public MoveOrigin Origin { get; internal set; }
+
     public Move Move { get; }
 
     public GamePosition From { get; }

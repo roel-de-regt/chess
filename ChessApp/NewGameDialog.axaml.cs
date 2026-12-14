@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -19,6 +21,7 @@ public partial class NewGameDialog : Window
         ("Hourglass", [("60 sec", "*60")])
     ];
 
+    private readonly GamePreferences _preferences;
     private string _pgnTimeControl;
 
     public NewGameDialog()
@@ -29,7 +32,9 @@ public partial class NewGameDialog : Window
     internal NewGameDialog(GamePreferences preferences)
     {
         InitializeComponent();
+        _preferences = preferences;
         SelectSide(preferences.HumanSide);
+        PopulateBooks();
         _pgnTimeControl = Presets.Any(preset => preset.Choices.Any(choice => choice.Pgn == preferences.PgnTimeControl))
             ? preferences.PgnTimeControl
             : GamePreferences.Default.PgnTimeControl;
@@ -62,6 +67,46 @@ public partial class NewGameDialog : Window
         }
     }
 
+    private void PopulateBooks()
+    {
+        BookSelector.Items.Add(new ComboBoxItem { Content = "Disabled" });
+        var selected = _preferences.MaxBookPly > 0 ? _preferences.OpeningBookPath : null;
+        var directory = Path.Combine(AppContext.BaseDirectory, "Books");
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(directory)
+                         .Where(file => file.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
+                         .Order(StringComparer.OrdinalIgnoreCase))
+            {
+                var name = Path.GetFileName(file);
+                var path = "Books/" + name;
+                var item = new ComboBoxItem { Content = name, Tag = path };
+                BookSelector.Items.Add(item);
+                if (selected == file || selected?.Replace('\\', '/') == path)
+                    BookSelector.SelectedItem = item;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The application can run without an accessible Books directory.
+        }
+
+        // Keep a manually configured external book available when changing other settings.
+        if (BookSelector.SelectedIndex < 0 && !string.IsNullOrWhiteSpace(selected) &&
+            File.Exists(Path.Combine(AppContext.BaseDirectory, selected)))
+        {
+            var external = new ComboBoxItem { Content = Path.GetFileName(selected), Tag = selected };
+            BookSelector.Items.Add(external);
+            BookSelector.SelectedItem = external;
+        }
+
+        if (BookSelector.SelectedIndex < 0)
+            BookSelector.SelectedIndex = 0;
+        BookDepth.Value = _preferences.MaxBookPly > 0 ? _preferences.MaxBookPly : GamePreferences.Default.MaxBookPly;
+        BookDepth.IsEnabled = BookSelector.SelectedIndex > 0;
+        BookSelector.SelectionChanged += (_, _) => BookDepth.IsEnabled = BookSelector.SelectedIndex > 0;
+    }
+
     private void SelectSide(Side side)
     {
         if (side == Side.Black)
@@ -71,7 +116,13 @@ public partial class NewGameDialog : Window
     }
 
     private void StartGame_Click(object? sender, RoutedEventArgs e)
-        => Close(new GamePreferences(_pgnTimeControl, PlayBlack.IsChecked == true ? Side.Black : Side.White));
+        => Close(_preferences with
+        {
+            PgnTimeControl = _pgnTimeControl,
+            HumanSide = PlayBlack.IsChecked == true ? Side.Black : Side.White,
+            OpeningBookPath = (BookSelector.SelectedItem as ComboBoxItem)?.Tag as string,
+            MaxBookPly = (int)(BookDepth.Value ?? GamePreferences.Default.MaxBookPly)
+        });
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)
         => Close();

@@ -23,10 +23,58 @@
   </ItemGroup>
   
   <ItemGroup>
+    <!-- Only list individual OpeningBookArchive items after verifying redistribution rights. -->
+    <OpeningBookArchive Include="OpeningBooks/Lichess-Rapid-1100.zip" />
+    <OpeningBookArchive Include="OpeningBooks/Lichess-Rapid-1400.zip" />
+    <OpeningBookArchive Include="OpeningBooks/Lichess-Rapid-1600.zip" />
+    <OpeningBookArchive Include="OpeningBooks/Lichess-Rapid-1900.zip" />
+    <OpeningBookArchive Include="OpeningBooks/Lichess-Rapid-2100.zip" />
+    <Content Include="OpeningBooks/Provenance/*" TargetPath="Books/Provenance/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
+    <Content Include="OpeningBooks/README.md" TargetPath="Books/README.md"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
+    <Content Include="OpeningBooks/Licenses/**/*"
+          TargetPath="Books/Licenses/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
     <AvaloniaResource Include="assets/**" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../Chess/Chess.csproj" />
   </ItemGroup>
+  <!-- Batch by archive. Unzip restores the entry timestamp, so touch the output
+       to make subsequent builds compare against the archive's extraction time. -->
+  <Target Name="ExtractOpeningBooks" BeforeTargets="CopyFilesToOutputDirectory;ComputeFilesToPublish"
+          Condition="'@(OpeningBookArchive)' != ''"
+          Inputs="%(OpeningBookArchive.FullPath)"
+          Outputs="$(OutDir)Books/%(OpeningBookArchive.Filename).bin">
+    <Unzip SourceFiles="%(OpeningBookArchive.FullPath)" DestinationFolder="$(OutDir)Books"
+           SkipUnchangedFiles="false" />
+    <Touch Files="$(OutDir)Books/%(OpeningBookArchive.Filename).bin" />
+    <ItemGroup>
+      <FileWrites Include="$(OutDir)Books/%(OpeningBookArchive.Filename).bin" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PublishOpeningBooks" AfterTargets="ComputeFilesToPublish"
+          Condition="'@(OpeningBookArchive)' != ''">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(OutDir)Books/%(OpeningBookArchive.Filename).bin"
+                             RelativePath="Books/%(OpeningBookArchive.Filename).bin"
+                             CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Publish can retain files from earlier releases. Never delete a user's local books. -->
+  <Target Name="CheckPublishedBooks" BeforeTargets="CopyFilesToPublishDirectory" Condition="'$(PublishDir)' != ''">
+    <ItemGroup>
+      <UnapprovedBook Include="$(PublishDir)Books/*.bin;$(PublishDir)Books/*.zip"
+                      Exclude="@(OpeningBookArchive->'$(PublishDir)Books/%(Filename).bin')" />
+    </ItemGroup>
+    <Error Condition="'@(UnapprovedBook)' != ''"
+           Text="Unapproved book files in publish destination. Publish to an empty directory or move these files first: @(UnapprovedBook)" />
+  </Target>
 </Project>

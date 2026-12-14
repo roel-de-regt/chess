@@ -7,10 +7,12 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="NotationBookForeground" Color="#805600" />
                     <SolidColorBrush x:Key="NotationNumberForeground" Color="#262626" />
                     <SolidColorBrush x:Key="NotationNumberBackground" Color="#E4E4E4" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="NotationBookForeground" Color="#FFDA62" />
                     <SolidColorBrush x:Key="NotationNumberForeground" Color="#F5F5F5" />
                     <SolidColorBrush x:Key="NotationNumberBackground" Color="#414141" />
                 </ResourceDictionary>
@@ -50,6 +52,16 @@
         <Style Selector="Button.notationVariationMove.selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.notationBook /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource NotationBookForeground}" />
+        </Style>
+        <Style Selector="Button.notationBook.notationVariationMove /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="#FFDA62" />
+        </Style>
+        <Style Selector="Button.notationBook.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#FFDA62" />
+            <Setter Property="Foreground" Value="#262626" />
         </Style>
         <Style Selector="TextBlock.notationNumber">
             <Setter Property="Foreground" Value="{DynamicResource NotationNumberForeground}" />

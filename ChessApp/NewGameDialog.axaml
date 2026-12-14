@@ -21,6 +21,17 @@
             </StackPanel>
         </StackPanel>
 
+        <Grid ColumnDefinitions="*,166" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="8">
+            <TextBlock Text="Opening book" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="1" Text="Max depth (half-moves)" FontWeight="SemiBold"/>
+            <ComboBox Grid.Row="1" x:Name="BookSelector" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Opening book"/>
+            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="BookDepth"
+                           Minimum="1" Maximum="2147483647" Increment="1" FormatString="0"
+                           ParsingNumberStyle="Integer" ClipValueToMinMax="True"
+                           AutomationProperties.Name="Maximum book depth in half-moves"/>
+        </Grid>
+
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Content="Cancel" IsCancel="True" Click="Cancel_Click"/>
             <Button Content="Start Game" IsDefault="True" Click="StartGame_Click"

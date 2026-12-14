@@ -131,14 +131,18 @@ public partial class MainWindow : Window
         if (await dialog.ShowDialog<GamePreferences?>(this) is not { } selection)
             return;
 
-        var preferences = selection with { ShowGameNotation = _gamePreferences.ShowGameNotation };
-        preferences.Save(_preferencesPath);
-        _gamePreferences = preferences;
-        await StartGameAsync(preferences);
+        selection.Save(_preferencesPath);
+        _gamePreferences = selection;
+        await StartGameAsync(selection);
     }
 
     private Task StartGameAsync(GamePreferences preferences)
-        => SetGameAsync(preferences.CreateGame(), null, preferences.HumanSide);
+    {
+        var path = preferences.OpeningBookPath;
+        _controller.OpeningBook.Configure(string.IsNullOrWhiteSpace(path) ? null :
+            System.IO.Path.Combine(AppContext.BaseDirectory, path), preferences.MaxBookPly);
+        return SetGameAsync(preferences.CreateGame(), null, preferences.HumanSide);
+    }
 
     private async void OpenGame_Click(object? sender, EventArgs e)
         => await RunFileActionAsync("Could not open game", OpenGameAsync);

@@ -3,3 +3,14 @@ obj/
 .idea/
 .vs/
 .DS_Store
+
+# Extracted Polyglot books
+*.bin
+
+# Only the reviewed CC0 Rapid archives belong in Git
+/ChessApp/OpeningBooks/*.zip
+!/ChessApp/OpeningBooks/Lichess-Rapid-1100.zip
+!/ChessApp/OpeningBooks/Lichess-Rapid-1400.zip
+!/ChessApp/OpeningBooks/Lichess-Rapid-1600.zip
+!/ChessApp/OpeningBooks/Lichess-Rapid-1900.zip
+!/ChessApp/OpeningBooks/Lichess-Rapid-2100.zip

@@ -306,6 +306,12 @@ public partial class GameNotationControl : UserControl
         }
 
         var button = new Button { Content = text };
+        if (move.Origin == MoveOrigin.OpeningBook)
+        {
+            button.Classes.Add("notationBook");
+            ToolTip.SetTip(button, "Opening book");
+            label += ", opening book";
+        }
         AutomationProperties.SetName(button, label);
         button.Classes.Add("notationMove");
         button.Classes.Add(isMain ? "notationMain" : "notationVariationMove");
