@@ -7,6 +7,6 @@ switch (args)
         await new UciSession<AdvancedEvaluator, EvaluationState>("ChessUCI Advanced").RunAsync();
         return 0;
     default:
-        await new UciSession<PositionEvaluator, EvaluationState>("ChessUCI Positional").RunAsync();
+        await new UciSession<StandardEvaluator, EvaluationState>("ChessUCI Standard").RunAsync();
         return 0;
 }

@@ -14,6 +14,7 @@ public readonly struct AdvancedEvaluator : IPositionEvaluator<EvaluationState>
     {
         var score = PositionEvaluator.Evaluate(position, state);
         score += MobilityEvaluator.Evaluate(position);
+        score += PawnStructureEvaluator.Evaluate(position);
         return score;
     }
 }

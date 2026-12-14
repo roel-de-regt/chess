@@ -145,6 +145,8 @@ public sealed class RepetitionTests
         Assert.Equal(-WhiteAdvantage, withoutHistory.Quiescence(root, WhiteAdvantage, 0, -1000, 0, new EngineStatistics(), TestToken));
     }
 
+    // Accepted for now: the position-only cache can reuse a score from a different
+    // repetition history. Keep both cases active to document the mismatch.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
