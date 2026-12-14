@@ -43,7 +43,9 @@ public sealed class GameController : IDisposable
     public bool ClockHasStarted => _clockHasStarted;
     public bool IsClockRunning => _clock?.IsRunning == true;
     public bool IsClockPaused => _clockPaused;
-    public bool IsWaitingForFirstTouch => _awaitingFirstTouch;
+    public bool IsWaitingForFirstTouch => _awaitingFirstTouch ||
+        ((_browsing || _clockHasStarted) && !_clockPaused && !IsClockRunning &&
+         CurrentPlayer == PlayerType.Human && CanToggleClock);
     public Side? TimedOutSide => _browsing ? null : Game.Result switch
     {
         GameResult.WhiteLoosesOnTime => Side.White,
@@ -57,7 +59,7 @@ public sealed class GameController : IDisposable
     public bool CanToggleClock => _clock is not null && !_awaitingFirstTouch && !ClockHasExpired && !IsGameFinished;
 
     private bool CanPlayTimedTurn => _clock is null || IsClockRunning;
-    public bool CanHumanMove => (CanPlayTimedTurn || _awaitingFirstTouch) && CurrentPlayer == PlayerType.Human &&
+    public bool CanHumanMove => (CanPlayTimedTurn || IsWaitingForFirstTouch) && CurrentPlayer == PlayerType.Human &&
         !IsGameFinished;
     public bool CanUndoMove => FindUndoPosition() is not null;
     public bool CanRedoMove => _redo.Count != 0 || CurrentPosition.Continuation is not null;
@@ -107,7 +109,7 @@ public sealed class GameController : IDisposable
         }
 
         if (!_browsing && _awaitingFirstTouch && CurrentPlayer == PlayerType.Computer)
-            StartClock();
+            TryStartClock();
         return ContinueTurnsAsync();
     }
 
@@ -149,7 +151,7 @@ public sealed class GameController : IDisposable
             CurrentPosition.Position.State is not (PositionState.Checkmate or PositionState.Stalemate))
         {
             if (CurrentPlayer == PlayerType.Computer)
-                StartClock();
+                TryStartClock();
             else
                 _awaitingFirstTouch = true;
         }
@@ -171,6 +173,21 @@ public sealed class GameController : IDisposable
             return;
         }
 
+        if (TryStartClock())
+            await ContinueTurnsAsync();
+    }
+
+    public void TouchPiece()
+    {
+        if (!IsWaitingForFirstTouch || !CanHumanMove || !TryStartClock())
+            return;
+
+        // Keep the board's in-progress pointer gesture intact.
+        ClockTicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool TryStartClock()
+    {
         if (_browsing)
         {
             ResumePlay();
@@ -178,26 +195,10 @@ public sealed class GameController : IDisposable
             if (IsGameFinished)
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
-                return;
+                return false;
             }
         }
 
-        StartClock();
-        await ContinueTurnsAsync();
-    }
-
-    public void TouchPiece()
-    {
-        if (!_awaitingFirstTouch || !CanHumanMove)
-            return;
-
-        StartClock();
-        // Keep the board's in-progress pointer gesture intact.
-        ClockTicked?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void StartClock()
-    {
         var clock = _clock!;
         _awaitingFirstTouch = false;
         _clockPaused = false;
@@ -207,6 +208,7 @@ public sealed class GameController : IDisposable
         else
             clock.Start();
         _clockHasStarted = true;
+        return true;
     }
 
     public Task PlayHumanMoveAsync(Move move)

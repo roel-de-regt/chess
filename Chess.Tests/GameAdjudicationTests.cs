@@ -16,6 +16,60 @@ public sealed class GameAdjudicationTests
 {
     private static readonly string[] Cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TouchResumesRestoredHumanTurn(bool undo)
+    {
+        using var controller = new GameController { BlackPlayer = PlayerType.Computer };
+        var game = TimedGame(TimeSpan.FromMinutes(5));
+        var earlier = Append(game.InitialPosition, ["e2e4", "e7e5"]);
+        earlier.ClockState = new ClockState(TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(3));
+        Append(earlier, ["g1f3", "b8c6"]);
+        await controller.LoadGameAsync(game);
+        await controller.ToggleClockAsync();
+
+        if (undo)
+            controller.UndoMove();
+        else
+            Assert.True(controller.ResumeAfterComputerMove(earlier));
+
+        Assert.Same(earlier, controller.CurrentPosition);
+        Assert.Equal(earlier.ClockState, controller.ClockState);
+        Assert.False(controller.IsClockRunning);
+        Assert.True(controller.IsWaitingForFirstTouch);
+        Assert.True(controller.CanHumanMove);
+        Assert.True(controller.CanToggleClock);
+
+        controller.TouchPiece();
+        Assert.True(controller.IsClockRunning);
+        Assert.False(controller.IsWaitingForFirstTouch);
+        Assert.Equal(TimeSpan.FromMinutes(3), controller.ClockState?.BlackRemaining);
+
+        await controller.ToggleClockAsync();
+        controller.TouchPiece();
+        Assert.True(controller.IsClockPaused);
+        Assert.False(controller.IsClockRunning);
+    }
+
+    [Fact]
+    public async Task TouchAfterUndoCanResumeAFinishedGame()
+    {
+        using var controller = new GameController();
+        var game = TimedGame(TimeSpan.FromMinutes(5));
+        Append(game.InitialPosition, Cycle.Concat(Cycle));
+        await controller.LoadGameAsync(game);
+        controller.TouchPiece();
+        Assert.False(controller.IsClockRunning);
+        controller.UndoMove();
+        AssertDraw(game);
+        controller.TouchPiece();
+        Assert.True(controller.IsClockRunning);
+        Assert.Equal(GameResult.Unfinished, game.Result);
+        await Play(controller, "f6h5");
+        Assert.True(controller.IsClockRunning);
+    }
+
     [Fact]
     public async Task HumanRepetitionStopsTheClockAndPreventsFurtherMoves()
     {

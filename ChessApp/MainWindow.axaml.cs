@@ -102,7 +102,11 @@ public partial class MainWindow : Window
         _clockDisplayTimer.Tick += (_, _) => DisplayClock();
         ClockPanel.ToggleRequested += async (_, _) => await RunTurnsAsync(_controller.ToggleClockAsync);
         SyncGame();
-        ChessBoard.PieceTouched += (_, _) => _controller.TouchPiece();
+        ChessBoard.PieceTouched += (_, _) =>
+        {
+            _controller.TouchPiece();
+            DisplayGameResult();
+        };
         ChessBoard.MoveRequested += OnMoveRequested;
         Opened += OnOpened;
         Closed += (_, _) =>
