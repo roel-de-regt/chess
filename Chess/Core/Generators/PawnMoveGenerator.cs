@@ -7,8 +7,8 @@ namespace Chess.Core.Generators;
 
 public static class PawnMoveGenerator
 {
-    private const ulong FileA = 0x0101010101010101UL;
-    private const ulong FileH = 0x8080808080808080UL;
+    internal const ulong FileA = 0x0101010101010101UL;
+    internal const ulong FileH = 0x8080808080808080UL;
 
     private const ulong Rank2 = 0x000000000000FF00UL;
     private const ulong Rank5 = 0x000000FF00000000UL;

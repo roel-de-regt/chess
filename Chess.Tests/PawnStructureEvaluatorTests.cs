@@ -12,6 +12,7 @@ public sealed class PawnStructureEvaluatorTests
 {
     [Theory]
     [InlineData("4k3/8/8/4P3/8/8/8/4K3 w - - 0 1", 40)]
+    [InlineData("4k3/8/8/8/P7/P7/8/4K3 w - - 0 1", 30)] // Two isolated pawns on the same file.
     [InlineData("4k3/8/8/8/4p3/8/8/4K3 b - - 0 1", 40)]
     [InlineData("4k3/8/4p3/4P3/8/8/8/4K3 w - - 0 1", 0)] // Same file ahead.
     [InlineData("4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 1", 0)] // Left file ahead.

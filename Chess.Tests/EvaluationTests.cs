@@ -112,7 +112,11 @@ public sealed class EvaluationTests
     }
 
     private static void CheckAdvancedScore(Position position, EvaluationState state)
-        => Assert.Equal(PositionEvaluator.Evaluate(position, state) + MobilityTests.ReferenceScore(position)
-            + PawnStructureEvaluatorTests.ReferenceScore(position),
-            AdvancedEvaluator.Evaluate(position, state));
+    {
+        var standard = PositionEvaluator.Evaluate(position, state) + MobilityTests.ReferenceScore(position);
+        var pawnStructure = PawnStructureEvaluatorTests.ReferenceScore(position)
+            + PawnConnectivityTests.ReferenceScore(position);
+        Assert.Equal(standard, StandardEvaluator.Evaluate(position, state));
+        Assert.Equal(standard + pawnStructure, AdvancedEvaluator.Evaluate(position, state));
+    }
 }

@@ -1,12 +1,16 @@
 using System;
 using System.Numerics;
 using Chess.Core;
+using Chess.Core.Generators;
 using Chess.Extensions;
 
 namespace Chess.Engine.Evaluators;
 
 public static class PawnStructureEvaluator
 {
+    private const int ProtectedPawnBonus = 12;
+    private const int PhalanxPawnBonus = 6;
+
     private static readonly ulong[] WhitePassedPawnMasks = BuildPassedPawnMasks(rankStep: 1);
     private static readonly ulong[] BlackPassedPawnMasks = BuildPassedPawnMasks(rankStep: -1);
 
@@ -19,12 +23,25 @@ public static class PawnStructureEvaluator
         var whitePawns = board.GetPieceMask(Piece.WhitePawn);
         var blackPawns = board.GetPieceMask(Piece.BlackPawn);
 
-        var white = EvaluateSide(whitePawns, blackPawns, WhitePassedPawnMasks, rankFlip: 0);
-        var black = EvaluateSide(blackPawns, whitePawns, BlackPassedPawnMasks, rankFlip: 7);
+        var white = EvaluatePassedPawns(whitePawns, blackPawns, WhitePassedPawnMasks, rankFlip: 0)
+            + EvaluateConnectivity(whitePawns, Side.White);
+        var black = EvaluatePassedPawns(blackPawns, whitePawns, BlackPassedPawnMasks, rankFlip: 7)
+            + EvaluateConnectivity(blackPawns, Side.Black);
+
         return position.SideToMove.IsWhite ? white - black : black - white;
     }
 
-    private static int EvaluateSide(ulong pawns, ulong opposingPawns, ulong[] masks, int rankFlip)
+    private static int EvaluateConnectivity(ulong pawns, Side side)
+    {
+        var protectedPawns = pawns & PawnMoveGenerator.GetAttacks(pawns, side);
+        var phalanxPawns = pawns &
+            (((pawns & ~PawnMoveGenerator.FileH) << 1) | ((pawns & ~PawnMoveGenerator.FileA) >> 1));
+
+        return ProtectedPawnBonus * BitOperations.PopCount(protectedPawns)
+            + PhalanxPawnBonus * BitOperations.PopCount(phalanxPawns);
+    }
+
+    private static int EvaluatePassedPawns(ulong pawns, ulong opposingPawns, ulong[] masks, int rankFlip)
     {
         var bonuses = PassedPawnBonuses;
         var score = 0;
