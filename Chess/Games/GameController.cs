@@ -29,6 +29,7 @@ public sealed class GameController : IDisposable
     private bool _clockHasStarted;
     private bool _awaitingFirstTouch;
     private bool _clockPaused;
+    private bool _evaluatingMove;
     private bool _browsing;
     private PlayerType _whitePlayer;
     private PlayerType _blackPlayer;
@@ -56,7 +57,7 @@ public sealed class GameController : IDisposable
     public bool IsGameFinished => (Game.Result != GameResult.Unfinished &&
         (!_browsing || ReferenceEquals(CurrentPosition, _finishedLineEnd))) ||
         CurrentPosition.Position.State is PositionState.Checkmate or PositionState.Stalemate;
-    public bool CanToggleClock => _clock is not null && !_awaitingFirstTouch && !ClockHasExpired && !IsGameFinished;
+    public bool CanToggleClock => _clock is not null && !_evaluatingMove && !_awaitingFirstTouch && !ClockHasExpired && !IsGameFinished;
 
     private bool CanPlayTimedTurn => _clock is null || IsClockRunning;
     public bool CanHumanMove => (CanPlayTimedTurn || IsWaitingForFirstTouch) && CurrentPlayer == PlayerType.Human &&
@@ -99,6 +100,8 @@ public sealed class GameController : IDisposable
         if (WhitePlayer == whitePlayer && BlackPlayer == blackPlayer)
             return Task.CompletedTask;
 
+        if (_evaluatingMove)
+            _clock?.Resume();
         CancelSearch();
         SetPlayers(whitePlayer, blackPlayer);
         if (_browsing && CurrentPlayer == PlayerType.Computer && CurrentPosition.Continuation is { } reply)
@@ -146,9 +149,9 @@ public sealed class GameController : IDisposable
         _finishedLineEnd = game.Result == GameResult.Unfinished ? null : CurrentPosition;
 
         LoadClock();
-        if (humanSide is not null && _clock is not null && ReferenceEquals(CurrentPosition, Game.InitialPosition) &&
-            Game.Result == GameResult.Unfinished &&
-            CurrentPosition.Position.State is not (PositionState.Checkmate or PositionState.Stalemate))
+        // PGN imports retain the selected sides and resume at the end of the main line.
+        if (_clock is not null && WhitePlayer != BlackPlayer &&
+            !IsGameFinished && !CurrentPosition.IsThreefoldRepetition && !ClockHasExpired)
         {
             if (CurrentPlayer == PlayerType.Computer)
                 TryStartClock();
@@ -211,7 +214,8 @@ public sealed class GameController : IDisposable
         return true;
     }
 
-    public Task PlayHumanMoveAsync(Move move)
+    public Task PlayHumanMoveAsync(Move move,
+        Func<GamePosition, CancellationToken, Task>? evaluateMove = null)
     {
         if (!CanHumanMove || !MoveGenerator.GetLegalMoves(CurrentPosition.Position).Contains(move))
             return Task.CompletedTask;
@@ -231,7 +235,7 @@ public sealed class GameController : IDisposable
         _redo.Clear();
         if (TryApplyMove(move, MoveOrigin.Human))
             CurrentPosition.IncomingMove!.PromoteVariation(toMainLine: true);
-        return ContinueTurnsAsync();
+        return ContinueTurnsAsync(evaluateMove);
     }
 
     public bool ResumeAfterComputerMove(GamePosition position)
@@ -303,7 +307,7 @@ public sealed class GameController : IDisposable
         return null;
     }
 
-    private async Task ContinueTurnsAsync()
+    private async Task ContinueTurnsAsync(Func<GamePosition, CancellationToken, Task>? evaluateMove = null)
     {
         UpdateTurn();
         if (!IsThinking)
@@ -318,6 +322,30 @@ public sealed class GameController : IDisposable
 
         try
         {
+            if (evaluateMove != null)
+            {
+                // The move and its increment are already recorded. Hold the clock
+                // without entering the user-visible paused state.
+                _evaluatingMove = true;
+                _clock?.Pause();
+                try
+                {
+                    StateChanged?.Invoke(this, EventArgs.Empty);
+                    token.ThrowIfCancellationRequested();
+                    await evaluateMove(CurrentPosition, token);
+                }
+                finally
+                {
+                    // Undo, load and side changes take ownership of the clock.
+                    if (ReferenceEquals(_search, search))
+                    {
+                        _evaluatingMove = false;
+                        _clock?.Resume();
+                    }
+                }
+                token.ThrowIfCancellationRequested();
+            }
+
             while (IsThinking)
             {
                 StateChanged?.Invoke(this, EventArgs.Empty);
@@ -535,6 +563,7 @@ public sealed class GameController : IDisposable
     {
         var search = _search;
         _search = null;
+        _evaluatingMove = false;
         search?.Cancel();
         IsThinking = false;
     }

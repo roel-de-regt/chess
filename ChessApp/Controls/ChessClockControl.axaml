@@ -7,36 +7,40 @@
             <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="8"/>
-        </Style>
-        <Style Selector="TextBlock.clockSide">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
-            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Height" Value="83"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*,Auto">
         <Border Classes="clockFace">
-            <StackPanel>
-                <TextBlock x:Name="TopSide" Classes="clockSide"/>
-                <Viewbox Height="42" StretchDirection="DownOnly">
-                    <TextBlock x:Name="TopTime" FontSize="36" FontWeight="SemiBold"/>
-                </Viewbox>
-            </StackPanel>
+            <Viewbox Height="42" VerticalAlignment="Center" StretchDirection="DownOnly">
+                <TextBlock x:Name="TopTime" FontSize="36" FontWeight="SemiBold"/>
+            </Viewbox>
         </Border>
 
-        <Button Grid.Row="2" x:Name="ToggleButton" Classes="panelButton" ToolTip.ShowOnDisabled="True"
-                Click="Toggle_Click">
-            <PathIcon x:Name="ToggleIcon" Width="18" Height="18"/>
-        </Button>
+        <Grid Grid.Row="1" x:Name="EvaluationPanel" IsVisible="False">
+            <Border Width="26" HorizontalAlignment="Center" BorderBrush="#808080" BorderThickness="1">
+                <Grid Background="Black" ClipToBounds="True" x:Name="Track">
+                    <Border Background="White" x:Name="WhiteFill" Height="0" VerticalAlignment="Bottom">
+                        <Border.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Height" Duration="0:0:0.18"/>
+                            </Transitions>
+                        </Border.Transitions>
+                    </Border>
+                </Grid>
+            </Border>
+            <Border x:Name="MateBadge" IsVisible="False" Background="#404040" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    CornerRadius="4" Padding="5,2">
+                <TextBlock x:Name="Score" Foreground="White" FontSize="13" FontWeight="SemiBold"/>
+            </Border>
+        </Grid>
 
-        <Border Grid.Row="4" Classes="clockFace">
-            <StackPanel>
-                <TextBlock x:Name="BottomSide" Classes="clockSide"/>
-                <Viewbox Height="42" StretchDirection="DownOnly">
-                    <TextBlock x:Name="BottomTime" FontSize="36" FontWeight="SemiBold"/>
-                </Viewbox>
-            </StackPanel>
+        <Border Grid.Row="2" Classes="clockFace">
+            <Viewbox Height="42" VerticalAlignment="Center" StretchDirection="DownOnly">
+                <TextBlock x:Name="BottomTime" FontSize="36" FontWeight="SemiBold"/>
+            </Viewbox>
         </Border>
     </Grid>
 </UserControl>

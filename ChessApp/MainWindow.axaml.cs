@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Chess.Core;
@@ -51,6 +53,15 @@ public partial class MainWindow : Window
         Header = "Game Notation",
         ToggleType = MenuItemToggleType.CheckBox
     };
+    private readonly PositionAnalysis _analysis = new();
+    private readonly AnalysisSettings _analysisSettings = new(4);
+    private readonly NativeMenuItem _pause = new();
+    private readonly NativeMenuItem _evaluation = new()
+    {
+        Header = "Show Evaluation Bar",
+        ToggleType = MenuItemToggleType.CheckBox
+    };
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
     private readonly Dictionary<int, NativeMenuItem> _animationSpeeds = new();
     private bool _syncingNotation;
     private readonly DispatcherTimer _clockDisplayTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -73,7 +84,7 @@ public partial class MainWindow : Window
         var moveMenu = new NativeMenuItem
         {
             Header = "Move",
-            Menu = new NativeMenu { Items = { _undoMoveMenuItem, _redoMoveMenuItem } }
+            Menu = new NativeMenu { Items = { _undoMoveMenuItem, _redoMoveMenuItem, new NativeMenuItemSeparator(), _pause } }
         };
         var animationMenu = new NativeMenu();
         foreach (var (name, milliseconds) in new[] { ("Off", 0), ("Fast", 100), ("Normal", 175), ("Slow", 300) })
@@ -107,7 +118,7 @@ public partial class MainWindow : Window
         menu.Items.Add(new NativeMenuItem
         {
             Header = "View",
-            Menu = new NativeMenu { Items = { _gameNotationMenuItem } }
+            Menu = new NativeMenu { Items = { _gameNotationMenuItem, _evaluation } }
         });
         _gameNotationMenuItem.Click += GameNotation_Click;
         _playWhiteMenuItem.Click += async (_, _) => await RunTurnsAsync(() => _controller.SetHumanSideAsync(Side.White));
@@ -124,7 +135,19 @@ public partial class MainWindow : Window
         _controller.StateChanged += (_, _) => SyncGame();
         _controller.ClockTicked += (_, _) => DisplayClock();
         _clockDisplayTimer.Tick += (_, _) => DisplayClock();
-        ClockPanel.ToggleRequested += async (_, _) => await RunTurnsAsync(_controller.ToggleClockAsync);
+        _noticeTimer.Tick += (_, _) =>
+        {
+            CopyNotice.IsVisible = false;
+            _noticeTimer.Stop();
+        };
+        _evaluation.Click += async (_, _) =>
+        {
+            _gamePreferences = _gamePreferences with { ShowEvaluationBar = !_gamePreferences.ShowEvaluationBar };
+            RefreshEvaluation();
+            await SavePreferencesAsync();
+        };
+        PausedOverlay.Click += async (_, _) => await RunTurnsAsync(_controller.ToggleClockAsync);
+        _pause.Click += async (_, _) => await RunTurnsAsync(_controller.ToggleClockAsync);
         SyncGame();
         ChessBoard.PieceTouched += (_, _) =>
         {
@@ -136,6 +159,8 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _clockDisplayTimer.Stop();
+            _noticeTimer.Stop();
+            _analysis.Dispose();
             _controller.Dispose();
             _saveFile?.Dispose();
         };
@@ -236,15 +261,27 @@ public partial class MainWindow : Window
         _suggestedFileName = file.Name;
     }
 
+    private async void CopyPgn_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            var clipboard = Clipboard ?? throw new NotSupportedException("Clipboard unavailable.");
+            await clipboard.SetTextAsync(GameExport.ClipboardText(_controller.Game));
+            CopyNotice.IsVisible = true;
+            _noticeTimer.Stop();
+            _noticeTimer.Start();
+        }
+        catch (Exception ex)
+        {
+            await MessageBoxManager.GetMessageBoxStandard("Could not copy PGN", ex.Message, ButtonEnum.Ok)
+                .ShowWindowDialogAsync(this);
+        }
+    }
+
     private async Task WriteGameAsync(IStorageFile file)
     {
-        var pgn = Pgn.Format(_controller.Game);
         await using var stream = await file.OpenWriteAsync();
-        if (stream.CanSeek)
-            stream.SetLength(0);
-
-        await using var writer = new StreamWriter(stream, leaveOpen: true);
-        await writer.WriteAsync(pgn);
+        await GameExport.WriteAsync(_controller.Game, stream);
     }
 
     private async Task RunFileActionAsync(string title, Func<Task> action)
@@ -380,9 +417,19 @@ public partial class MainWindow : Window
             waitingForComputer: isLive && _controller.IsThinking,
             canHumanMove: isLive && _controller.CanHumanMove,
             animate: animate && isLive && !_controller.IsClockPaused);
-        ChessBoard.SetPositionVisible(!_controller.IsClockPaused);
+        var paused = isLive && _controller.IsClockPaused && !_controller.IsGameFinished;
+        ChessBoard.SetPositionVisible(!paused);
+        PausedOverlay.IsVisible = paused;
+        RefreshEvaluation();
         DisplayGameResult();
         DisplayClock();
+    }
+
+    private async void RefreshEvaluation()
+    {
+        var visible = _evaluation.IsChecked = _gamePreferences.ShowEvaluationBar;
+        await _analysis.DisplayAsync(visible ? DisplayedPosition : null, _analysisSettings, _controller.IsThinking,
+            result => ClockPanel.ShowEvaluation(visible, result));
     }
 
     private void DisplayGameResult()
@@ -428,14 +475,23 @@ public partial class MainWindow : Window
         ClockPanel.ShowTimes(isLive ? liveState ?? position.ClockState : position.ClockState);
         var activeTime = position.Position.SideToMove == Side.White ? liveState?.WhiteRemaining : liveState?.BlackRemaining;
         _clockDisplayTimer.IsEnabled = isLive && isRunning && activeTime < TimeSpan.FromMinutes(1);
-        ClockPanel.ShowControl(liveState is not null, _controller.ClockHasStarted, isRunning,
-            (isLive || _controller.IsClockPaused) && _controller.CanToggleClock,
-            isLive && _controller.ClockHasExpired, isLive && _controller.IsWaitingForFirstTouch,
-            isLive && _controller.IsGameFinished);
+        _pause.Header = isRunning ? "Pause Game" : _controller.IsClockPaused || _controller.ClockHasStarted
+            ? "Resume Game" : "Start Game";
+        _pause.IsEnabled = (isLive || _controller.IsClockPaused) && _controller.CanToggleClock;
     }
 
     private async void OnMoveRequested(object? sender, Move move)
-        => await RunTurnsAsync(() => _controller.PlayHumanMoveAsync(move));
+        => await RunTurnsAsync(() => _controller.PlayHumanMoveAsync(move,
+            _gamePreferences.ShowEvaluationBar ? EvaluateHumanMoveAsync : null));
+
+    private Task EvaluateHumanMoveAsync(GamePosition position, CancellationToken token)
+    {
+        if (DisplayedPosition != position || !_gamePreferences.ShowEvaluationBar)
+            return Task.CompletedTask;
+
+        return _analysis.DisplayAsync(position, _analysisSettings, playing: false,
+            result => ClockPanel.ShowEvaluation(true, result), token);
+    }
 
     private async Task RunTurnsAsync(Func<Task> play)
     {

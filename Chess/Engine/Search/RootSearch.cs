@@ -6,7 +6,7 @@ using static Chess.Engine.SearchResult;
 namespace Chess.Engine.Search;
 
 internal sealed class RootSearch<TEvaluator, TState>(
-    PositionHistory history, AlphaBetaSearch<TEvaluator, TState> search)
+    PositionHistory history, AlphaBetaSearch<TEvaluator, TState> search, bool analysis = false)
     where TEvaluator : struct, IPositionEvaluator<TState>
     where TState : struct
 {
@@ -89,9 +89,9 @@ internal sealed class RootSearch<TEvaluator, TState>(
             }
         }
 
-        // Accept repetition only when no reasonable alternative exists.
+        // Analysis values an available draw at zero. Play keeps its existing draw avoidance.
         if (!repetitionMove.IsNone &&
-            (bestMove.IsNone || bestScore < RepetitionThreshold))
+            (bestMove.IsNone || bestScore < (analysis ? 0 : RepetitionThreshold)))
         {
             return new SearchResult(repetitionMove, 0, statistics);
         }

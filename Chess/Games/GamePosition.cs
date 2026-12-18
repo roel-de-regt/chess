@@ -27,6 +27,8 @@ public sealed class GamePosition
     
     public Position Position { get; }
 
+    public PositionEvaluation? Evaluation { get; internal set; }
+
     public GameMove? IncomingMove { get; }
 
     public GameMove? Continuation { get; private set; }

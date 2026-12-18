@@ -16,6 +16,48 @@ public sealed class GameAdjudicationTests
 {
     private static readonly string[] Cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
 
+    [Fact]
+    public async Task ImportedHumanTurnWaitsForTouchWithRestoredTimes()
+    {
+        using var controller = new GameController { WhitePlayer = PlayerType.Computer };
+        var game = TimedGame(TimeSpan.FromMinutes(5));
+        var end = Append(game.InitialPosition, ["e2e4"]);
+        end.ClockState = new ClockState(TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(3));
+
+        await controller.LoadGameAsync(Pgn.Parse(Pgn.Format(game)));
+
+        Assert.True(controller.IsWaitingForFirstTouch);
+        Assert.True(controller.CanHumanMove);
+        Assert.False(controller.IsClockRunning);
+        Assert.Equal(end.ClockState, controller.ClockState);
+        controller.TouchPiece();
+        Assert.True(controller.IsClockRunning);
+        Assert.Equal(end.ClockState?.WhiteRemaining, controller.ClockState?.WhiteRemaining);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ImportedComputerTurnStartsOnlyForUnfinishedGame(bool finished)
+    {
+        var engine = new RepeatEngine();
+        using var controller = new GameController(action => action(), () => engine)
+        {
+            BlackPlayer = PlayerType.Computer
+        };
+        var game = TimedGame(TimeSpan.FromMinutes(5));
+        Append(game.InitialPosition, Cycle.Concat(Cycle[..^1]));
+        if (finished)
+            game.Result = GameResult.WhiteWins;
+
+        await controller.LoadGameAsync(Pgn.Parse(Pgn.Format(game)));
+
+        Assert.Equal(finished ? 0 : 1, engine.Searches);
+        Assert.Equal(finished ? GameResult.WhiteWins : GameResult.Draw, controller.Game.Result);
+        Assert.False(controller.IsClockRunning);
+        Assert.False(controller.IsWaitingForFirstTouch);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -27,7 +69,8 @@ public sealed class GameAdjudicationTests
         earlier.ClockState = new ClockState(TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(3));
         Append(earlier, ["g1f3", "b8c6"]);
         await controller.LoadGameAsync(game);
-        await controller.ToggleClockAsync();
+        controller.TouchPiece();
+        Assert.True(controller.IsClockRunning);
 
         if (undo)
             controller.UndoMove();
@@ -336,6 +379,49 @@ public sealed class GameAdjudicationTests
     {
         Assert.Equal(GameResult.Draw, game.Result);
         Assert.Equal(GameTermination.ThreefoldRepetition, game.Termination);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HumanAnalysisHoldsBothClocksBeforeComputerReply(bool undo)
+    {
+        var engine = new RepeatEngine();
+        using var controller = new GameController(action => action(), () => engine);
+        var game = TimedGame(TimeSpan.FromMinutes(5));
+        var before = Append(game.InitialPosition, Cycle.Concat(Cycle[..2]));
+        await controller.LoadGameAsync(game, Side.White);
+        controller.TouchPiece();
+        Assert.True(controller.IsClockRunning);
+
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken analysisToken = default;
+        var turn = controller.PlayHumanMoveAsync(FindMove(before.Position, "f3g1"), async (node, token) =>
+        {
+            analysisToken = token;
+            Assert.Same(controller.CurrentPosition, node);
+            Assert.False(controller.IsClockRunning);
+            Assert.False(controller.IsClockPaused);
+            Assert.False(controller.CanToggleClock);
+            var held = controller.ClockState;
+            await release.Task;
+            if (!token.IsCancellationRequested)
+                Assert.Equal(held, controller.ClockState);
+        });
+
+        Assert.False(turn.IsCompleted);
+        Assert.Equal(0, engine.Searches);
+        if (undo)
+            controller.UndoMove();
+        Assert.Equal(undo, analysisToken.IsCancellationRequested);
+        release.SetResult();
+        await turn;
+        Assert.False(controller.IsClockRunning);
+        Assert.Equal(undo ? 0 : 1, engine.Searches);
+        if (undo)
+            Assert.Same(before, controller.CurrentPosition);
+        else
+            AssertDraw(game);
     }
 
     private sealed class RepeatEngine : IChessEngine

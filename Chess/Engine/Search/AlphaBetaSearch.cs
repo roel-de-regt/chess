@@ -5,7 +5,7 @@ using static Chess.Engine.SearchResult;
 
 namespace Chess.Engine.Search;
 
-internal sealed class AlphaBetaSearch<TEvaluator, TState>(PositionHistory history, SearchCache cache)
+internal sealed class AlphaBetaSearch<TEvaluator, TState>(PositionHistory history, SearchCache cache, bool analysis = false)
     where TEvaluator : struct, IPositionEvaluator<TState>
     where TState : struct
 {
@@ -38,7 +38,7 @@ internal sealed class AlphaBetaSearch<TEvaluator, TState>(PositionHistory histor
                 position, state, ply, alpha, beta,
                 statistics, cancellationToken);
 
-        if (history.RecordAndCheckRepetition(position, ply))
+        if ((analysis && AnalysisDraw.Applies(position)) || history.RecordAndCheckRepetition(position, ply))
             return 0;
 
         var originalAlpha = alpha;
@@ -110,7 +110,8 @@ internal sealed class AlphaBetaSearch<TEvaluator, TState>(PositionHistory histor
         if (positionState == PositionState.Checkmate)
             return -MateScore + ply;
 
-        if (positionState == PositionState.Stalemate || history.RecordAndCheckRepetition(position, ply))
+        if (positionState == PositionState.Stalemate || (analysis && AnalysisDraw.Applies(position)) ||
+            history.RecordAndCheckRepetition(position, ply))
             return 0;
 
         var originalAlpha = alpha;

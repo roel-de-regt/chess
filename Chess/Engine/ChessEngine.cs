@@ -14,13 +14,16 @@ public class ChessEngine<TEvaluator, TState> : IChessEngine
     private const int StabilityScoreThreshold = 25;
 
     private readonly PositionHistory _history = new();
-    private readonly SearchCache _cache = new(new TranspositionTable());
+    private readonly SearchCache _cache;
     private readonly RootSearch<TEvaluator, TState> _rootSearch;
 
-    public ChessEngine()
+    public ChessEngine() : this(new TranspositionTable()) { }
+
+    internal ChessEngine(TranspositionTable table, bool analysis = false)
     {
-        var search = new AlphaBetaSearch<TEvaluator, TState>(_history, _cache);
-        _rootSearch = new RootSearch<TEvaluator, TState>(_history, search);
+        _cache = new SearchCache(table, analysis);
+        var search = new AlphaBetaSearch<TEvaluator, TState>(_history, _cache, analysis);
+        _rootSearch = new RootSearch<TEvaluator, TState>(_history, search, analysis);
     }
 
     public event Action<int, EngineStatistics>? OnSearchProgress;

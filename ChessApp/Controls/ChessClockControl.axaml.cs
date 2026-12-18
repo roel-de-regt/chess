@@ -3,8 +3,6 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
-using Avalonia.Media;
 using Chess.Core;
 using Chess.Games;
 
@@ -15,19 +13,15 @@ public partial class ChessClockControl : UserControl
     public static readonly StyledProperty<bool> IsFlippedProperty =
         AvaloniaProperty.Register<ChessClockControl, bool>(nameof(IsFlipped));
 
-    private static readonly Geometry PlayIcon = Geometry.Parse("M2,0 L16,8 L2,16 Z");
-    private static readonly Geometry PauseIcon = Geometry.Parse("M2,0 H7 V16 H2 Z M10,0 H15 V16 H10 Z");
-    private static readonly Geometry StopIcon = Geometry.Parse("M0,0 H16 V16 H0 Z");
-
+    private PositionEvaluation? _evaluation;
     private ClockState? _state;
 
     public ChessClockControl()
     {
         InitializeComponent();
+        Track.SizeChanged += (_, _) => UpdateBar();
         RefreshFaces();
     }
-
-    public event EventHandler? ToggleRequested;
 
     public bool IsFlipped
     {
@@ -41,38 +35,44 @@ public partial class ChessClockControl : UserControl
         RefreshFaces();
     }
 
-    public void ShowControl(bool hasClock, bool hasStarted, bool isRunning, bool canToggle, bool hasExpired,
-        bool waitsForFirstTouch = false, bool isGameFinished = false)
+    public void ShowEvaluation(bool visible, PositionEvaluation? evaluation)
     {
-        ToggleButton.IsVisible = hasClock;
-        var isStopped = hasExpired || isGameFinished;
-        ToggleButton.IsEnabled = canToggle && !isStopped;
-        ToggleIcon.Data = isStopped ? StopIcon : isRunning ? PauseIcon : PlayIcon;
-        var label = hasExpired ? "Time expired" : isGameFinished ? "Game over" :
-            waitsForFirstTouch ? "Touch a piece to start" :
-            isRunning ? "Pause" : hasStarted ? "Resume" : "Start";
-        AutomationProperties.SetName(ToggleButton, label);
-        ToolTip.SetTip(ToggleButton, label);
+        EvaluationPanel.IsVisible = visible;
+        _evaluation = evaluation;
+        UpdateBar();
+    }
+
+    private void UpdateBar()
+    {
+        var bar = EvaluationBar.Create(_evaluation, IsFlipped);
+        MateBadge.IsVisible = bar.Label is not null;
+        Score.Text = bar.Label;
+        WhiteFill.VerticalAlignment = bar.WhiteOnTop
+            ? Avalonia.Layout.VerticalAlignment.Top : Avalonia.Layout.VerticalAlignment.Bottom;
+        WhiteFill.Height = Track.Bounds.Height * bar.WhiteFraction;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsFlippedProperty)
+        {
             RefreshFaces();
+            UpdateBar();
+        }
     }
 
     private void RefreshFaces()
     {
-        ShowFace(TopSide, TopTime, IsFlipped ? Side.White : Side.Black);
-        ShowFace(BottomSide, BottomTime, IsFlipped ? Side.Black : Side.White);
+        ShowFace(TopTime, IsFlipped ? Side.White : Side.Black);
+        ShowFace(BottomTime, IsFlipped ? Side.Black : Side.White);
     }
 
-    private void ShowFace(TextBlock label, TextBlock time, Side side)
+    private void ShowFace(TextBlock time, Side side)
     {
-        label.Text = side == Side.White ? "White" : "Black";
         var remaining = side == Side.White ? _state?.WhiteRemaining : _state?.BlackRemaining;
         time.Text = FormatTime(remaining);
+        AutomationProperties.SetName(time, $"{(side == Side.White ? "White" : "Black")} {time.Text}");
     }
 
     private static string FormatTime(TimeSpan? remaining)
@@ -93,7 +93,4 @@ public partial class ChessClockControl : UserControl
             ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
             : $"{seconds / 60}:{seconds % 60:00}";
     }
-
-    private void Toggle_Click(object? sender, RoutedEventArgs e)
-        => ToggleRequested?.Invoke(this, EventArgs.Empty);
 }

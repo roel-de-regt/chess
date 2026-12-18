@@ -30,6 +30,7 @@
                     <NativeMenuItem Header="Save As…"
                                     Gesture="Meta+Shift+S"
                                     Click="SaveGameAs_Click"/>
+                    <NativeMenuItem Header="Copy PGN" Click="CopyPgn_Click"/>
                 </NativeMenu>
             </NativeMenuItem>
         </NativeMenu>
@@ -44,6 +45,27 @@
             <controls:ChessClockControl x:Name="ClockPanel" Grid.Column="1"
                                         Margin="0,0,8,0" VerticalAlignment="Center"/>
             <controls:InteractiveBoardControl x:Name="ChessBoard" Grid.Column="2" VerticalAlignment="Center"/>
+            <Button x:Name="PausedOverlay" Grid.Column="2" IsVisible="False"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#25292E" Foreground="White" BorderBrush="#858B92"
+                    FontSize="18" FontWeight="SemiBold" Padding="20,12" CornerRadius="8"
+                    Content="Paused — click to resume">
+                <Button.Styles>
+                    <Style Selector="Button:pointerover /template/ ContentPresenter">
+                        <Setter Property="Background" Value="#393F46"/>
+                        <Setter Property="Foreground" Value="White"/>
+                    </Style>
+                    <Style Selector="Button:pressed /template/ ContentPresenter">
+                        <Setter Property="Background" Value="#171A1D"/>
+                        <Setter Property="Foreground" Value="White"/>
+                    </Style>
+                </Button.Styles>
+            </Button>
+            <Border Grid.Column="2" x:Name="CopyNotice" IsVisible="False" IsHitTestVisible="False"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" Margin="8"
+                    Background="#CC222222" CornerRadius="6" Padding="10,5">
+                <TextBlock Foreground="White" Text="PGN copied"/>
+            </Border>
             <controls:GameNotationControl x:Name="GameNotation" Grid.Column="3"
                                           Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="False"/>
         </Grid>

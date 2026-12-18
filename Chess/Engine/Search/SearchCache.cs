@@ -4,7 +4,7 @@ using static Chess.Engine.SearchResult;
 
 namespace Chess.Engine.Search;
 
-internal sealed class SearchCache(TranspositionTable table)
+internal sealed class SearchCache(TranspositionTable table, bool analysis = false)
 {
     internal void NextGeneration() => table.NextGeneration();
 
@@ -45,7 +45,9 @@ internal sealed class SearchCache(TranspositionTable table)
                 preferredMove = preferredMove with { PieceMoving = piece.Type };
         }
 
-        if (entry.Depth < depth)
+        // Analysis uses the table for ordering only. Scores depend on the path
+        // through the tree, including repetition and the half-move clock.
+        if (analysis || entry.Depth < depth)
             return false;
 
         score = DecodeScore(entry.Score, ply);
